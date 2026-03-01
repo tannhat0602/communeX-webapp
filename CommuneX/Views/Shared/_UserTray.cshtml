@@ -1,0 +1,356 @@
+﻿@model CommuneX.Models.UserTrayViewModel
+@{
+    // Dòng này phải được loại bỏ để tránh lỗi biên dịch, vì UserTrayViewModel không có UserId
+    string userId = "";
+
+    string statusText = Model.Status switch
+    {
+        "online" => "Trực tuyến",
+        "idle" => "Rảnh",
+        "dnd" => "Không làm phiền",
+        _ => "Ngoại tuyến"
+    };
+    string initial = string.IsNullOrWhiteSpace(Model.UserName)
+        ?
+    "U"
+        : Model.UserName.Trim()[0].ToString().ToUpper();
+}
+
+<div class="dc-tray-wrap">
+    <div class="dc-tray dc-tray--normal" id="user-tray-normal">
+        <div class="dc-tray__left">
+            <div class="dc-avatar" data-user-id="@userId">
+                @if (!string.IsNullOrWhiteSpace(Model.AvatarUrl))
+                {
+                    <img src="@Model.AvatarUrl" alt="@Model.UserName" />
+
+                }
+                else
+                {
+                    <div class="dc-avatar__initial">@initial</div>
+                }
+                <span class="dc-status dc-status--@Model.Status">
+                    <div class="status-dot"></div>
+                </span>
+
+            </div>
+            <div class="dc-user">
+                <div class="dc-user__name" title="@Model.UserName">@Model.UserName</div>
+                <div class="dc-user__sub">@statusText</div>
+            </div>
+        </div>
+
+        <div class="dc-tray__actions" id="user-tray-actions">
+            <button class="dc-btn @(Model.IsMuted ? "is-active danger" : "")"
+                    data-action="mute"
+                    title="@(Model.IsMuted ? "Bỏ tắt mic" : "Tắt mic")">
+                <i class="fas @(Model.IsMuted ? "fa-microphone-slash" : "fa-microphone")">🎤</i>
+            </button>
+            <button class="dc-btn @(Model.IsDeafened ? "is-active danger" : "")"
+                    data-action="deafen"
+                    title="@(Model.IsDeafened ? "Bỏ tắt tiếng" : "Tắt tiếng")">
+                <i class="fas @(Model.IsDeafened ? "fa-headphones-slash" : "fa-headphones")">🎧</i>
+            </button>
+            <a class="dc-btn" href="/Identity/Account/Manage/Settings" title="Cài đặt">
+                <i class="fas fa-cog">⚙️</i>
+            </a>
+        </div>
+    </div>
+
+    <div class="dc-tray dc-tray--voice" id="user-voice-tray" style="display:none">
+        <div class="dc-tray__left">
+            <div class="dc-voice-icon">
+
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="currentColor" d="M3 10v4h4l5 5V5L7 10H3zm13.5 2a3.5 3.5 0 0 0-2.45-3.34v6.68A3.5 3.5 0 0 0 16.5 12zM14 3.23v2.06A7.002 7.002 0 0 1 21 12a7.002 7.002 0 0 1-7 6.71v2.06c5.06-.5 9-4.76 9-9.77s-3.94-9.27-9-9.77z" />
+                </svg>
+            </div>
+
+            <div class="dc-user">
+                <div class="dc-user__name" id="voice-tray-title">Đã kết nối giọng nói</div>
+                <div class="dc-user__sub" id="voice-tray-sub">Kênh thoại hiện tại</div>
+            </div>
+        </div>
+
+        <div class="dc-tray__actions">
+            <button class="dc-btn dc-btn--danger" id="tray-voice-leave" title="Rời kênh thoại">
+
+                Rời voice
+            </button>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Vùng user tray ở dưới – 2 khối xếp dọc */
+    .dc-tray-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 6px; /* khoảng cách giữa 2 tray */
+        width: 100%;
+        padding: 4px 8px;
+        box-sizing: border-box;
+    }
+
+    /* Mỗi tray là 1 card */
+    .dc-tray {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px;
+        box-sizing: border-box;
+        height: 56px;
+        /* ÁP DỤNG NEON GLOW VÀ FONT MỚI */
+        border: 1px solid #1F253C;
+        border-radius: 4px;
+        transition: all 0.2s;
+    }
+
+        .dc-tray:hover {
+            border-color: #00E6E6;
+            box-shadow: 0 0 5px rgba(0, 230, 230, 0.4);
+        }
+
+    /* ĐẶT THỨ TỰ HIỂN THỊ Ở ĐÂY */
+    /* Voice tray ở TRÊN */
+    .dc-tray--voice {
+        background: #10141D;
+        order: 0; /* đứng trên */
+        border-color: #FF40FF;
+    }
+
+    /* User tray ở DƯỚI */
+    .dc-tray--normal {
+        background: #161A28;
+        order: 1; /* đứng dưới */
+    }
+
+    .dc-tray__left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .dc-avatar {
+        position: relative;
+        width: 32px;
+        height: 32px;
+        border-radius: 4px; /* Góc vuông */
+        overflow: hidden;
+        background: #00E6E6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        color: #080A15;
+        margin-right: 4px;
+        box-shadow: 0 0 5px rgba(0, 230, 230, 0.5);
+    }
+
+        /* Áp dụng lại style avatar cũ cho đúng logic */
+        .dc-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+    .dc-avatar__initial {
+        font-size: 16px;
+    }
+
+    .dc-status {
+        position: absolute;
+        right: -1px;
+        bottom: -1px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 2px solid #161A28; /* Border nền của tray */
+        background: #7A90B8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+    }
+
+    .dc-status--online .status-dot {
+        background: #39FF14; /* Neon Green */
+        box-shadow: 0 0 4px #39FF14;
+    }
+
+    .dc-status--idle .status-dot {
+        background: #FFD700; /* Gold */
+        box-shadow: 0 0 4px #FFD700;
+    }
+
+    .dc-status--dnd .status-dot {
+        background: #FF40FF; /* Magenta */
+        box-shadow: 0 0 4px #FF40FF;
+    }
+
+    .dc-status--offline .status-dot {
+        background: #5C6A88;
+        box-shadow: none;
+    }
+
+    .dc-user__name {
+        font-size: 14px;
+        font-weight: 600;
+        color: #E5F3FF;
+        max-width: 140px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .dc-user__sub {
+        font-size: 12px;
+        color: #7A90B8;
+    }
+
+    .dc-tray__actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .dc-btn {
+        border: none;
+        outline: none;
+        background: #10141D; /* Nền tối hơn */
+        color: #7A90B8;
+        border-radius: 4px;
+        padding: 6px 8px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+    }
+
+        .dc-btn:hover {
+            background: #1A1F30;
+            color: #00E6E6;
+        }
+
+        .dc-btn.is-active {
+            background: #FF40FF; /* Magenta */
+            color: #080A15;
+            box-shadow: 0 0 5px rgba(255, 64, 255, 0.5);
+        }
+
+            .dc-btn.is-active.danger {
+                background: #FF40FF;
+            }
+
+
+    .dc-voice-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 4px;
+        background: #00E6E6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 8px;
+        box-shadow: 0 0 5px rgba(0, 230, 230, 0.5);
+    }
+
+    .dc-btn--danger {
+        background: #FF40FF;
+        color: #080A15;
+        font-weight: 600;
+        box-shadow: 0 0 5px rgba(255, 64, 255, 0.5);
+    }
+
+        .dc-btn--danger:hover {
+            background: #FF00FF;
+        }
+</style>
+<script>
+    (function () {
+      function qs(sel, root=document){ return root.querySelector(sel); }
+
+      function setBtn(btn, active, onTitle, offTitle, onIcon, offIcon) {
+        if (!btn) return;
+        btn.classList.toggle("is-active", !!active);
+        btn.classList.toggle("danger", !!active);
+        btn.title = active ? onTitle : offTitle;
+
+        const i = btn.querySelector("i.fas");
+        if (i) {
+          i.classList.remove(onIcon, offIcon);
+          i.classList.add(active ? onIcon : offIcon);
+        }
+      }
+
+      function syncUI(state) {
+        const muteBtn   = qs('#user-tray-actions [data-action="mute"]');
+        const deafenBtn = qs('#user-tray-actions [data-action="deafen"]');
+
+        setBtn(muteBtn, state?.muted,
+          "Bỏ tắt mic", "Tắt mic",
+          "fa-microphone-slash", "fa-microphone"
+        );
+
+        setBtn(deafenBtn, state?.deafened,
+          "Bỏ tắt tiếng", "Tắt tiếng",
+          "fa-headphones-slash", "fa-headphones"
+        );
+      }
+
+      function toast(msg){
+        const t = qs("#cxToast");
+        if (!t) return alert(msg);
+        t.textContent = msg;
+        t.style.display = "block";
+        clearTimeout(t.__tid);
+        t.__tid = setTimeout(()=> t.style.display="none", 1500);
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const actions = qs("#user-tray-actions");
+        if (!actions) return;
+
+        const muteBtn   = qs('[data-action="mute"]', actions);
+        const deafenBtn = qs('[data-action="deafen"]', actions);
+
+        muteBtn?.addEventListener("click", (e) => {
+          e.preventDefault(); e.stopPropagation();
+
+          const api = window.__voiceControl;
+          if (!api?.getState) return toast("Voice chưa khởi tạo");
+          const st = api.getState();
+          if (!st.inCall) return toast("Bạn chưa vào voice");
+
+          api.toggleMute();
+          syncUI(api.getState());
+        }, true);
+
+        deafenBtn?.addEventListener("click", (e) => {
+          e.preventDefault(); e.stopPropagation();
+
+          const api = window.__voiceControl;
+          if (!api?.getState) return toast("Voice chưa khởi tạo");
+          const st = api.getState();
+          if (!st.inCall) return toast("Bạn chưa vào voice");
+
+          api.toggleDeafen();
+          syncUI(api.getState());
+        }, true);
+
+        // nghe state từ voice module để sync UI (kể cả onclose)
+        window.addEventListener("voice-state-changed", (ev) => {
+          syncUI(ev.detail || {});
+        });
+
+        // sync lần đầu
+        if (window.__voiceControl?.getState) syncUI(window.__voiceControl.getState());
+      });
+    })();
+</script>

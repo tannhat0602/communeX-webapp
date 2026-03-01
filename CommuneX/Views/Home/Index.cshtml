@@ -1,0 +1,178 @@
+﻿@model dynamic
+@{
+    ViewData["Title"] = "Welcome";
+    Layout = "_Layout";
+}
+<style>
+    /* -------------------------------------- */
+    /* LANDING PAGE - NEON CYBERPUNK */
+    /* -------------------------------------- */
+    .landing-page {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        background: #080A15; /* Deep Space Black */
+        /* Hiệu ứng nền: Gradient radial mờ, xanh tím */
+        background-image: radial-gradient(circle at center, rgba(0, 230, 230, 0.05) 0%, rgba(255, 64, 255, 0.05) 50%, #080A15 100%);
+        padding: 40px;
+    }
+
+    .landing-hero {
+        max-width: 800px;
+        margin-bottom: 40px;
+    }
+
+        .landing-hero h1 {
+            font-size: 3.5rem;
+            font-weight: 900;
+            margin-bottom: 20px;
+            color: #E5F3FF;
+            text-shadow: 0 0 10px rgba(0, 230, 230, 0.7); /* Neon Glow */
+        }
+
+            .landing-hero h1 .highlight {
+                /* Gradient cho chữ "Sáng tạo" */
+                background: linear-gradient(45deg, #00E6E6, #FF40FF);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                text-shadow: 0 0 8px rgba(255, 64, 255, 0.8);
+            }
+
+        .landing-hero p {
+            font-size: 1.2rem;
+            color: #7A90B8;
+            max-width: 600px;
+            margin: 0 auto 30px;
+        }
+
+    .landing-cta {
+        display: flex;
+        gap: 20px;
+        justify-content: center;
+        margin-bottom: 50px;
+    }
+
+    .landing-btn {
+        padding: 12px 30px;
+        border-radius: 4px;
+        font-size: 1rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        transition: all 0.3s ease;
+        text-decoration: none;
+    }
+
+        .landing-btn.primary {
+            background: #00E6E6; /* Electric Cyan Neon */
+            color: #080A15;
+            border: none;
+            box-shadow: 0 0 15px rgba(0, 230, 230, 0.7);
+        }
+
+            .landing-btn.primary:hover {
+                background: #00FFFF;
+                box-shadow: 0 0 20px #00FFFF, 0 0 40px rgba(0, 255, 255, 0.4);
+                transform: translateY(-2px);
+            }
+
+        .landing-btn.secondary {
+            background: transparent;
+            color: #FF40FF; /* Electric Magenta Neon */
+            border: 2px solid #FF40FF;
+            box-shadow: 0 0 8px rgba(255, 64, 255, 0.5);
+        }
+
+            .landing-btn.secondary:hover {
+                background: rgba(255, 64, 255, 0.1);
+                border-color: #00E6E6;
+                color: #00E6E6;
+                box-shadow: 0 0 15px #00E6E6;
+                transform: translateY(-2px);
+            }
+
+    /* Features Section */
+    .landing-features {
+        display: flex;
+        gap: 30px;
+        max-width: 1000px;
+    }
+
+    .feature-card {
+        flex: 1;
+        padding: 25px;
+        background: #10141D;
+        border: 1px solid #1F253C;
+        border-radius: 6px;
+        text-align: left;
+        transition: all 0.3s;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
+    }
+
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, #FF40FF, #00E6E6);
+            transform: translateX(-100%);
+            transition: transform 0.5s ease-out;
+        }
+
+        .feature-card:hover::before {
+            transform: translateX(0);
+        }
+
+        .feature-card:hover {
+            border-color: #00E6E6;
+            box-shadow: 0 0 10px rgba(0, 230, 230, 0.3);
+            transform: translateY(-5px);
+        }
+
+        .feature-card h3 {
+            color: #00E6E6;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 5px rgba(0, 230, 230, 0.5);
+        }
+
+        .feature-card p {
+            color: #B0C4DE;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin: 0;
+        }
+</style>
+
+<div class="landing-page">
+    <div class="landing-hero">
+        <h1>Kết nối. Trò chuyện. <span class="highlight">Sáng tạo.</span></h1>
+        <p>CommuneX: Xây dựng không gian kỹ thuật số riêng tư cho nhóm bạn hoặc cộng đồng của bạn. Tận hưởng chat text siêu tốc, voice realtime, chia sẻ tập tin và tương tác ngay trên trình duyệt.</p>
+        <div class="landing-cta">
+            <a asp-area="Identity" asp-page="/Account/Login" class="landing-btn primary">Tham gia ngay</a>
+            <a asp-area="Identity" asp-page="/Account/Register" class="landing-btn secondary">Đăng ký miễn phí</a>
+        </div>
+    </div>
+
+    <div class="landing-features">
+        <div class="feature-card">
+            <h3>Chat siêu tốc & Hiện đại</h3>
+            <p>Giao diện lấy cảm hứng từ Discord, hỗ trợ đa kênh, tìm kiếm, sửa/xoá tin nhắn và mention người dùng. Trải nghiệm chat mượt mà, tốc độ cao với phong cách thiết kế độc đáo.</p>
+        </div>
+        <div class="feature-card">
+            <h3>Voice Realtime (SignalR)</h3>
+            <p>Cho phép tham gia kênh thoại và nói chuyện trực tiếp bằng micro với độ trễ thấp. Bật mic, chia sẻ ý tưởng và tận hưởng trải nghiệm đàm thoại mượt mà ngay trong trình duyệt của bạn.</p>
+        </div>
+        <div class="feature-card">
+            <h3>Bảo mật & Dễ mở rộng</h3>
+            <p>Được xây dựng trên nền tảng ASP.NET Core Identity và SignalR. Mã nguồn mở, dễ dàng mở rộng và tùy biến. Bảo mật thông tin người dùng là ưu tiên hàng đầu của CommuneX.</p>
+        </div>
+    </div>
+
+</div>

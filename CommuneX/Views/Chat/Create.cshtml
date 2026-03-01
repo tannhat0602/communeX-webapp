@@ -1,0 +1,32 @@
+﻿@* Views/Chat/Create.cshtml *@
+
+@model CommuneX.Models.Chat.Room
+
+@{
+    ViewData["Title"] = "Tạo Phòng Chat Mới";
+}
+
+<h1>Tạo Phòng Chat Mới</h1>
+<hr />
+
+<div class="row">
+    <div class="col-md-4">
+        <form asp-action="Create">
+            @* Hiển thị thông báo lỗi chung *@
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="form-group">
+                <label asp-for="Name" class="control-label">Tên Phòng</label>
+                <input asp-for="Name" class="form-control" />
+                @* Hiển thị thông báo lỗi cụ thể cho trường Name *@
+                <span asp-validation-for="Name" class="text-danger"></span>
+            </div>
+
+            <div class="form-group mt-3">
+                <input type="submit" value="Tạo Phòng" class="btn btn-primary" />
+                <a asp-action="Index" class="btn btn-secondary">Quay lại Danh sách</a>
+            </div>
+        </form>
+    </div>
+</div>
+

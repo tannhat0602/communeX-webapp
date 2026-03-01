@@ -1,0 +1,22 @@
+﻿<div class="noti-bell" style="position:relative;">
+    <button id="notiBtn" class="btn btn-sm" type="button" title="Notifications">
+        <span style="font-weight:700;">🔔</span>
+        <span id="notiBadge"
+              class="badge bg-danger"
+              style="display:none; position:absolute; top:-6px; right:-6px;">
+            0
+        </span>
+    </button>
+
+    <div id="notiPanel" class="card"
+         style="display:none; position:absolute; right:0; top:36px; width:360px; z-index:9999;">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Notifications</strong>
+            <button id="notiReadAll" class="btn btn-sm btn-outline-light" type="button">
+                Mark all read
+            </button>
+        </div>
+        <div id="notiList" class="list-group list-group-flush"
+             style="max-height:420px; overflow:auto;"></div>
+    </div>
+</div>

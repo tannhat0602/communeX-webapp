@@ -1,0 +1,11 @@
+﻿@model IEnumerable<CommuneX.Models.Direct.DirectThread>
+<div style="padding:16px;color:#fff">
+    <h3>Direct Messages</h3>
+    <ul>
+        @foreach (var t in Model)
+        {
+            var other = (User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == t.User1Id) ? t.User2 : t.User1;
+            <li><a style="color:#9aa8ff" href="/dm/@t.Id">@(other?.UserName ?? other?.Email)</a></li>
+        }
+    </ul>
+</div>

@@ -1,0 +1,120 @@
+﻿@model IEnumerable<CommuneX.Models.Chat.Server>
+@{
+    var current = (int)(ViewBag.CurrentServerId ?? 0);
+    // DEBUG (tạm): xem VC có chạy và đang thấy bao nhiêu server
+}
+<style>
+    .servers {
+        background: #202225;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        border-right: 1px solid #2f3136;
+        height: 100vh
+    }
+
+    .server {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: #36393f;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #b9bbbe;
+        font-weight: 700;
+        cursor: pointer;
+        transition: .2s;
+        text-decoration: none
+    }
+
+        .server:hover {
+            background: #5865f2;
+            color: #fff;
+            border-radius: 16px
+        }
+
+        .server.active {
+            outline: 2px solid #5865f2
+        }
+
+    .server-add {
+        font-size: 22px
+    }
+
+    .server-sep {
+        width: 32px;
+        height: 2px;
+        border-radius: 1px;
+        background: #3f4147;
+        margin: 4px 0;
+    }
+
+    .debug {
+        color: #9ca3af;
+        font-size: 11px;
+        margin-bottom: 6px
+    }
+
+    .srv-pill {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 8px auto;
+        background: #2b2d31;
+        border: 1px solid #202225;
+        color: #e5e6eb;
+        text-decoration: none;
+        font-size: 20px;
+        transition: .15s
+    }
+
+        .srv-pill:hover {
+            background: #40444b
+        }
+
+    .srv-friends {
+        background: #5865f2;
+        border-color: #5865f2
+    }
+
+        .srv-friends:hover {
+            filter: brightness(1.05)
+        }
+
+</style>
+
+
+
+<aside class="servers">
+    @{
+        var controller = (string)ViewContext.RouteData.Values["controller"];
+        var isFriends = string.Equals(controller, "Friends", StringComparison.OrdinalIgnoreCase);
+    }
+
+    <a class="server @(isFriends ? "active" : "")"
+       title="Trang bạn bè"
+       href="@Url.Action("Index", "Friends")">
+        @("🏠")
+    </a>
+
+    <div class="server-sep"></div>
+
+    @foreach (var s in Model)
+    {
+        var active = s.Id == current ? "active" : "";
+        <a class="server @active"
+           data-server-name="@s.Name"
+           data-server-id="@s.Id"
+           title="@s.Name"
+           href="@Url.Action("Switch", "ServersRouter", new { serverId = s.Id })">
+            @((s.Name ?? "?").Substring(0, 1).ToUpper())
+        </a>
+    }
+    <a class="server server-add" title="Tạo máy chủ" href="@Url.Action("Create", "Servers")">+</a>
+</aside>

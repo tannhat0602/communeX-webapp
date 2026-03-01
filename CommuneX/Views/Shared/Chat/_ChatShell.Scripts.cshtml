@@ -1,0 +1,2043 @@
+﻿<script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@1/index.js"></script>
+<script>
+        /* =========================
+           LOAD SIGNALR
+        ========================= */
+        const __signalrCandidates = [
+          '/lib/microsoft/signalr/dist/browser/signalr.min.js',
+          '/lib/microsoft/signalr/dist/browser/signalr.js',
+          '/lib/microsoft-signalr/signalr.min.js',
+          'https://cdn.jsdelivr.net/npm/%40microsoft/signalr@8.0.5/dist/browser/signalr.min.js'
+        ];
+
+        let __loadSignalR = new Promise((resolve, reject) => {
+          function tryAt(i) {
+            if (i >= __signalrCandidates.length) return reject(new Error('Không tìm thấy SignalR'));
+            const s = document.createElement('script');
+            s.src = __signalrCandidates[i];
+            s.async = true;
+            s.defer = true;
+            s.onload = () => resolve(__signalrCandidates[i]);
+            s.onerror = () => { s.remove(); tryAt(i + 1); };
+            document.head.appendChild(s);
+          }
+          tryAt(0);
+        });
+
+        /* =========================
+           GLOBAL STATE
+        ========================= */
+        let currentMessageElement = null;
+        let msgContextMenu = null;
+        let currentContextMsgId = null;
+        let currentContextMsgPinned = false;
+        let currentReplyId = null;
+
+        let currentPinnedId = 0;
+
+        function jumpToPin() {
+          if (!currentPinnedId) return;
+          const row = document.querySelector('.message[data-id="' + currentPinnedId + '"]');
+          if (!row) return alert('Tin nhắn đã ghim chưa có trong danh sách hiện tại.');
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row.classList.add('highlight');
+          setTimeout(() => row.classList.remove('highlight'), 2000);
+        }
+
+        function hidePinBar() {
+          const bar = document.getElementById('pinnedBar');
+          if (bar) bar.style.display = 'none';
+        }
+
+        const scrollToBottom = () => {
+          const list = document.getElementById('messagesList');
+          if (!list) return;
+          const lastMessage = list.lastElementChild;
+          if (lastMessage) {
+            requestAnimationFrame(() => {
+              lastMessage.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            });
+          } else {
+            list.scrollTop = list.scrollHeight;
+          }
+        };
+
+        function openMsgContextMenu(event, msgEl) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!msgContextMenu || !msgEl) return;
+
+          const messageId = msgEl.getAttribute("data-id");
+          if (!messageId) return;
+
+          currentMessageElement = msgEl;
+          currentContextMsgId = messageId;
+          currentContextMsgPinned = msgEl.classList.contains("pinned");
+
+          msgContextMenu.dataset.messageId = messageId;
+
+          const pinItem = msgContextMenu.querySelector('.msg-menu__item[data-action="pin"]');
+          if (pinItem) {
+            pinItem.textContent = currentContextMsgPinned ? "Bỏ ghim tin nhắn" : "Ghim tin nhắn";
+          }
+
+          msgContextMenu.style.display = "block";
+          let x = event.clientX;
+          let y = event.clientY;
+          const rect = msgContextMenu.getBoundingClientRect();
+          if (x + rect.width > window.innerWidth) x = window.innerWidth - rect.width - 8;
+          if (y + rect.height > window.innerHeight) y = window.innerHeight - rect.height - 8;
+
+          msgContextMenu.style.left = x + "px";
+          msgContextMenu.style.top = y + "px";
+        }
+
+        function cancelReply() {
+          const rb = document.getElementById('replyBar');
+          if (rb) rb.style.display = 'none';
+          currentReplyId = null;
+        }
+
+        function startReply(messageId) {
+          const msgEl = document.querySelector('.message[data-id="' + messageId + '"]');
+          if (!msgEl) return;
+
+          const nameEl = msgEl.querySelector('.msg-user');
+          const contentEl = msgEl.querySelector('.content');
+          const replyBar = document.getElementById('replyBar');
+          if (!nameEl || !contentEl || !replyBar) return;
+
+          document.getElementById('replyTargetName').textContent = nameEl.textContent;
+          document.getElementById('replyTargetText').textContent = (contentEl.textContent || '').substring(0, 50) + '...';
+
+          replyBar.style.display = 'flex';
+          currentReplyId = messageId;
+          document.getElementById('messageInput')?.focus();
+        }
+
+        /* =========================
+           DOM READY
+        ========================= */
+        document.addEventListener('DOMContentLoaded', function () {
+          const root = document.getElementById('chatRoot');
+          if (!root) { console.error('Không thấy #chatRoot'); return; }
+
+          const MODE      = root.dataset.mode || 'room';
+          const TARGET    = parseInt(root.dataset.target || '0');
+          const HUB       = root.dataset.hub || '/chatHub';
+          const VOICE     = (root.dataset.voice || 'false') === 'true';
+          const ROOM_TYPE = root.dataset.roomType || 'text';
+          const VOICE_HUB = root.dataset.voiceHub || '/voiceHub';
+
+          const list  = document.getElementById('messagesList');
+          const jump  = document.getElementById('jumpNew');
+          const input = document.getElementById('messageInput');
+          const btn   = document.getElementById('sendButton');
+
+          const meId   = (document.getElementById('meId')?.value || '').trim();
+          const meName = (document.getElementById('meName')?.value || '').trim();
+
+
+              // ===== FIX CLICK AVATAR / NAME (CSS pointer-events + menu position) =====
+        (function forceClickableAvatarAndUserMenu(){
+          const st = document.createElement('style');
+          st.textContent = `
+            /* cho phép click vào avatar + tên */
+            /* cho phép click vào avatar + tên */
+            #messagesList .avatar,
+            #messagesList .meta,
+            #messagesList .msg-user{
+              pointer-events: auto !important;
+              cursor: pointer !important;
+            }
+
+            /* menu user phải nổi lên */
+            #userContextMenu.user-menu{
+              position: fixed !important;
+              z-index: 999999 !important;
+              display: none;
+            }
+          `;
+          document.head.appendChild(st);
+        })();
+
+
+              function showToast(msg) {
+          const t = document.getElementById('cxToast');
+          if (!t) { alert(msg); return; }
+          t.textContent = msg;
+          t.style.display = 'block';
+          clearTimeout(t.__tid);
+          t.__tid = setTimeout(() => (t.style.display = 'none'), 1600);
+        }
+
+        async function copyText(text) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch {
+            // fallback
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            const ok = document.execCommand('copy');
+            ta.remove();
+            return ok;
+          }
+        }
+
+            function buildInviteLink() {
+          // join room bằng action có sẵn trong ChatController
+          return `${location.origin}/Chat/Join/${TARGET}`;
+        }
+
+
+        document.getElementById('btnCopyRoomId')?.addEventListener('click', async () => {
+          const ok = await copyText(String(TARGET));
+          showToast(ok ? 'Đã copy Room ID' : 'Copy thất bại');
+        });
+
+            document.getElementById('btnCopyInviteLink')?.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+
+          const link = buildInviteLink();
+          const ok = await copyTextSmart(link);
+          showCxToast(ok ? '✅ Đã copy Invite link' : '📋 Mở hộp thoại để Ctrl+C');
+        }, true);
+
+            /* =========================
+           HISTORY  (ĐƯA LÊN TRƯỚC)
+        ========================= */
+        let HISTORY = [];
+        try {
+          HISTORY = JSON.parse(document.getElementById('chatHistory')?.textContent || '[]');
+        } catch (e) {
+          console.error('Parse history error:', e);
+        }
+
+
+              // ===== MEMBERS DIRECTORY (online + offline) =====
+        window.__roomMemberDirectory = window.__roomMemberDirectory || [];  // all members (offline 포함)
+        window.__onlineMemberSet = window.__onlineMemberSet || new Set();   // online only (optional)
+
+        function uniqNames(list) {
+          const set = new Set();
+          (list || []).forEach(n => {
+            n = String(n || '').trim();
+            if (!n) return;
+            set.add(n);
+          });
+          return [...set];
+        }
+
+        async function fetchJsonSmart(urls) {
+          let lastErr = null;
+          for (const u of urls) {
+            try {
+              const r = await fetch(u, { headers: { 'Accept': 'application/json' } });
+              if (!r.ok) { lastErr = new Error(`${u} -> ${r.status}`); continue; }
+              const ct = (r.headers.get('content-type') || '').toLowerCase();
+              if (!ct.includes('application/json')) { lastErr = new Error(`${u} not json`); continue; }
+              return await r.json();
+            } catch (e) { lastErr = e; }
+          }
+          throw lastErr || new Error("No endpoint works");
+        }
+
+        async function loadRoomMembersDirectory() {
+          if (MODE !== 'room') return;
+
+          // ✅ bạn chỉnh lại 1 endpoint đúng với backend của bạn
+          const candidates = [
+            `/rooms/${TARGET}/members`,
+            `/chat/room-members?roomId=${TARGET}`,
+            `/api/rooms/${TARGET}/members`,
+            `/Room/Members?roomId=${TARGET}`
+          ];
+
+          try {
+            const data = await fetchJsonSmart(candidates);
+
+            // data có thể là: ["A","B"] hoặc [{displayName:"A"}]
+            let names = [];
+            if (Array.isArray(data)) {
+              if (typeof data[0] === 'string') names = data;
+              else names = data.map(x => (x?.displayName || x?.userName || x?.name || '').trim());
+            } else if (data?.items && Array.isArray(data.items)) {
+              names = data.items.map(x => (x?.displayName || x?.userName || x?.name || '').trim());
+            }
+
+            // fallback: nhặt thêm từ HISTORY nếu thiếu
+            const fromHistory = (Array.isArray(HISTORY) ? HISTORY : [])
+              .map(x => (x?.displayName || x?.userName || '').trim())
+              .filter(Boolean);
+
+            window.__roomMemberDirectory = uniqNames([ ...names, ...fromHistory ]);
+          } catch (e) {
+            // fallback vẫn dùng HISTORY (ít nhất có người đã chat)
+            const fromHistory = (Array.isArray(HISTORY) ? HISTORY : [])
+              .map(x => (x?.displayName || x?.userName || '').trim())
+              .filter(Boolean);
+            window.__roomMemberDirectory = uniqNames(fromHistory);
+            console.warn("Không load được member directory từ API, fallback HISTORY:", e);
+          }
+        }
+
+        // gọi 1 lần ngay khi vào room
+        loadRoomMembersDirectory();
+
+          /* =========================
+       INVITE LINK + MENTION (PATCH)
+    ========================= */
+
+    // toast dùng đúng #cxToast của bạn
+    function showCxToast(msg) {
+      const t = document.getElementById('cxToast');
+      if (!t) { alert(msg); return; }
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(t._tid);
+      t._tid = setTimeout(() => (t.style.display = 'none'), 1400);
+    }
+
+    // copy chắc chắn (Clipboard API + execCommand + prompt fallback)
+    async function copyTextSmart(text) {
+      const value = String(text || '').trim();
+      if (!value) throw new Error('Empty');
+
+      if (navigator.clipboard && window.isSecureContext) {
+        try { await navigator.clipboard.writeText(value); return true; } catch {}
+      }
+
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        ta.style.left = '-1000px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) return true;
+      } catch {}
+
+      window.prompt('Copy link này (Ctrl+C rồi Enter):', value);
+      return false;
+    }
+
+
+
+    /* =========================
+       MENTION MENU ( / @@)
+       - gõ  sẽ hiện list
+       - Enter/Tab chọn
+       - insert theo format @@Name (đúng regex render của bạn)
+    ========================= */
+    (function bindMentionOnce() {
+      const menu = document.getElementById('mentionMenu');
+      if (!menu || !input) return;
+
+      let open = false;
+      let items = [];
+      let idx = 0;
+      let startPos = -1;
+      let tokenLen = 0;
+
+          function getMembers(){
+          return (window.__roomMemberDirectory && window.__roomMemberDirectory.length)
+            ? window.__roomMemberDirectory
+            : (window.__roomMembers || []); // fallback cũ nếu bạn còn dùng
+        }
+
+
+      function close() {
+        menu.style.display = 'none';
+        menu.innerHTML = '';
+        open = false;
+        items = [];
+        idx = 0;
+        startPos = -1;
+        tokenLen = 0;
+      }
+
+      function setActive() {
+        menu.querySelectorAll('.mention-item').forEach((n, i) => {
+          n.classList.toggle('is-active', i === idx);
+        });
+      }
+
+      function render(list) {
+        menu.innerHTML = '';
+        list.forEach((name, i) => {
+          const div = document.createElement('div');
+          div.className = 'mention-item' + (i === idx ? ' is-active' : '');
+          div.style.cssText = 'display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer;';
+          div.innerHTML = `
+            <div style="width:28px;height:28px;border-radius:50%;background:#00E6E6;color:#080A15;font-weight:900;display:flex;align-items:center;justify-content:center;">
+              ${(name[0] || '?').toUpperCase()}
+            </div>
+            <div style="min-width:0;">
+              <div style="font-weight:800;color:#E5F3FF;">${name}</div>
+              <div style="font-size:12px;color:#7A90B8;">Enter để chọn</div>
+            </div>`;
+          div.addEventListener('mousedown', (e) => { e.preventDefault(); pick(name); });
+          menu.appendChild(div);
+        });
+        menu.style.display = list.length ? 'block' : 'none';
+        open = list.length > 0;
+      }
+
+      function pick(name) {
+        const v = input.value || '';
+        const caret = input.selectionStart ?? v.length;
+        if (startPos < 0) return;
+
+        const before = v.slice(0, startPos);
+        const after = v.slice(startPos + tokenLen);
+        const insert = `@@${name} `;
+
+        input.value = before + insert + after;
+
+        const newCaret = (before + insert).length;
+        input.focus();
+        input.setSelectionRange(newCaret, newCaret);
+
+        close();
+        // bật nút gửi theo logic setSendEnabled của bạn
+        try { setSendEnabled(); } catch {}
+      }
+
+      function detect() {
+        const v = input.value || '';
+        const caret = input.selectionStart ?? v.length;
+        const before = v.slice(0, caret);
+
+
+        const m = before.match(/(^|\s)(@@{1,2})([^\s@@]{0,32})$/);
+        if (!m) return close();
+
+        const space = m[1] || '';
+        const q = (m[3] || '').toLowerCase();
+
+        tokenLen = (space.length + m[2].length + (m[3] || '').length);
+        startPos = caret - tokenLen + space.length;
+
+        const all = getMembers();
+        const filtered = all.filter(n => n.toLowerCase().includes(q)).slice(0, 12);
+
+        idx = 0;
+        items = filtered;
+        render(filtered);
+      }
+
+      input.addEventListener('input', detect);
+
+      // ✅ chặn Enter gửi tin khi menu đang mở (bắt ở CAPTURE)
+      input.addEventListener('keydown', (e) => {
+        if (!open) return;
+
+        if (e.key === 'ArrowDown') { e.preventDefault(); idx = Math.min(idx + 1, items.length - 1); setActive(); return; }
+        if (e.key === 'ArrowUp')   { e.preventDefault(); idx = Math.max(idx - 1, 0); setActive(); return; }
+        if (e.key === 'Escape')    { e.preventDefault(); close(); return; }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          const name = items[idx];
+          if (name) pick(name);
+          return;
+        }
+      }, true);
+
+      document.addEventListener('mousedown', (e) => {
+        if (!open) return;
+        if (e.target === input) return;
+        if (menu.contains(e.target)) return;
+        close();
+      }, true);
+    })();
+
+          if (!list || !input || !btn) { console.error('Thiếu messagesList/messageInput/sendButton'); return; }
+
+          /* =========================
+             CONTEXT MENU INIT
+          ========================= */
+          msgContextMenu = document.getElementById('msgContextMenu');
+
+          document.getElementById('closeReplyBtn')?.addEventListener('click', cancelReply);
+
+          document.addEventListener('click', function (e) {
+            if (!msgContextMenu) return;
+            if (msgContextMenu.style.display !== 'block') return;
+
+            const inside = msgContextMenu.contains(e.target);
+            if (!inside) {
+              msgContextMenu.style.display = 'none';
+              return;
+            }
+
+            const item = e.target.closest('.msg-menu__item');
+            if (!item) return;
+
+            const action = item.getAttribute('data-action');
+            const msgId = msgContextMenu.dataset.messageId;
+            if (!action || !msgId) return;
+
+            if (action === 'reply') startReply(msgId);
+            else if (action === 'pin') pinMessage(msgId);
+            else if (action === 'delete') deleteMessage(msgId);
+            // edit để sau
+
+            msgContextMenu.style.display = 'none';
+          });
+
+          list.addEventListener("contextmenu", function (e) {
+            const msgEl = e.target.closest(".message");
+            if (!msgEl) return;
+            openMsgContextMenu(e, msgEl);
+          });
+                    console.log("USER MENU PATCH LOADED", !!document.getElementById("userContextMenu"), !!document.getElementById("messagesList"));
+
+              /* =========================
+           USER CONTEXT MENU (FIX)
+           - Left click / right click avatar + name => open user menu
+           - Use pointerdown CAPTURE to avoid other handlers eating event
+        ========================= */
+        (function initUserContextMenu() {
+          const userMenu = document.getElementById("userContextMenu");
+          if (!userMenu || !list) return;
+
+          // move menu to body to prevent clipping
+          if (userMenu.parentElement !== document.body) document.body.appendChild(userMenu);
+
+          let justOpenedAt = 0;
+
+          function clamp(menu, x, y) {
+            const r = menu.getBoundingClientRect();
+            let nx = x, ny = y;
+            if (nx + r.width > window.innerWidth) nx = window.innerWidth - r.width - 8;
+            if (ny + r.height > window.innerHeight) ny = window.innerHeight - r.height - 8;
+            if (nx < 8) nx = 8;
+            if (ny < 8) ny = 8;
+            return { x: nx, y: ny };
+          }
+
+          function hide() {
+            userMenu.style.display = "none";
+          }
+
+          function getUser(target) {
+            const el = target.closest(".avatar, .msg-user");
+            if (!el) return null;
+
+            const userId = (el.getAttribute("data-user-id") || "").trim();
+            if (!userId) return null;
+
+            const userName =
+              (el.getAttribute("data-user-name") || "").trim() ||
+              (el.classList.contains("msg-user") ? (el.textContent || "").trim() : "Người dùng");
+
+            return { userId, userName };
+          }
+
+          function show(x, y, u) {
+            // không mở menu cho chính mình (tuỳ bạn bỏ)
+            if (meId && u.userId === meId) return;
+
+            const head = userMenu.querySelector(".user-menu__header-name");
+            if (head) head.textContent = u.userName || "Người dùng";
+
+            userMenu.dataset.userId = u.userId;
+            userMenu.dataset.userName = u.userName || "";
+
+            userMenu.style.display = "block";
+            userMenu.style.left = "0px";
+            userMenu.style.top  = "0px";
+
+            const pos = clamp(userMenu, x, y);
+            userMenu.style.left = pos.x + "px";
+            userMenu.style.top  = pos.y + "px";
+
+            // đóng msg menu nếu đang mở
+            if (msgContextMenu) msgContextMenu.style.display = "none";
+
+            justOpenedAt = Date.now();
+          }
+
+          // ✅ LEFT CLICK: dùng pointerdown capture để chắc chắn ăn được event
+          list.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0) return; // chỉ chuột trái
+            const u = getUser(e.target);
+            if (!u) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+
+            show(e.clientX, e.clientY, u);
+          }, true);
+
+          // ✅ RIGHT CLICK: ưu tiên user menu nếu bấm vào avatar/name
+          list.addEventListener("contextmenu", (e) => {
+            const u = getUser(e.target);
+            if (!u) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+
+            show(e.clientX, e.clientY, u);
+          }, true);
+
+          // click ngoài đóng (nhưng đừng đóng ngay tick vừa mở)
+          document.addEventListener("pointerdown", (e) => {
+            if (userMenu.style.display !== "block") return;
+            if (userMenu.contains(e.target)) return;
+
+            if (Date.now() - justOpenedAt < 80) return;
+            hide();
+          }, true);
+
+          document.addEventListener("scroll", hide, true);
+          window.addEventListener("resize", hide);
+
+          // Actions
+          async function tryFetch(url, opts) {
+            try { return await fetch(url, opts); } catch { return null; }
+          }
+
+              async function openDm(userId) {
+      // Route đúng theo DirectsController
+      const url = `/dm/open?userId=${encodeURIComponent(userId)}`;
+      window.location.href = url;
+    }
+
+    async function addFriend(userId) {
+      // Route đúng theo FriendsController: POST /friends/send  body { targetUserId }
+      const res = await fetch(`/friends/send`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({ targetUserId: userId })
+      });
+
+      // Nếu backend trả lỗi dạng text
+      if (!res.ok) {
+        const msg = await res.text().catch(() => "");
+        showCxToast?.(`⚠️ ${msg || ("Gửi lời mời thất bại (" + res.status + ")")}`);
+        return false;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (data?.autoAccepted) showCxToast?.("✅ Đã tự động kết bạn (đối phương đã gửi trước)");
+      else showCxToast?.("✅ Đã gửi lời mời kết bạn");
+      return true;
+    }
+
+
+          userMenu.addEventListener("pointerdown", async (e) => {
+            const item = e.target.closest(".user-menu__item");
+            if (!item) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+
+            const action = item.getAttribute("data-action");
+            const uid = (userMenu.dataset.userId || "").trim();
+            hide();
+
+            if (!uid) return;
+
+            if (action === "dm") await openDm(uid);
+            else if (action === "add-friend") await addFriend(uid);
+            else if (action === "block") showCxToast?.("Chặn: chưa làm");
+          }, true);
+        })();
+
+
+          /* =========================
+             HELPERS
+          ========================= */
+          const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+            c === '&' ? '&amp;' :
+            c === '<' ? '&lt;' :
+            c === '>' ? '&gt;' :
+            c === '"' ? '&quot;' : '&#39;'
+          );
+
+          const mentionRegex = /(^|\s)@@([A-Za-z0-9._-]{2,32})/g;
+          const fmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
+
+          const THRESHOLD = 28;
+          const isNearBottom = () => list.scrollTop + list.clientHeight >= list.scrollHeight - THRESHOLD;
+          let autoScroll = true;
+
+          // Divider chia ngày
+          let lastDateKey = null;
+          function ensureDateDivider(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            const key = `${y}-${m}-${d}`;
+            if (key === lastDateKey) return;
+            lastDateKey = key;
+
+            const div = document.createElement('div');
+            div.className = 'date-divider';
+            div.dataset.dateKey = key;
+            const label = dateObj.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+            div.innerHTML = `<span class="date-divider-text">${label}</span>`;
+            list.appendChild(div);
+          }
+
+          /* =========================
+             UPLOAD (SINGLE FLOW)
+          ========================= */
+          const fileInputEl   = document.getElementById('fileInput');
+          const filePreviewEl = document.getElementById('filePreview');
+
+          let pendingUpload = null; // { kind:'image'|'file', name, size, url, file }
+
+          // ✅ Bạn sửa lại danh sách endpoint này theo project bạn
+          const __uploadCandidates = [
+            '/Upload/Image',
+            '/Upload/File',
+            '/Upload/Voice',       // nếu bạn có dùng chung cho file (không thì bỏ)
+            '/Upload/UploadImage',
+            '/Upload/UploadFile'
+          ];
+
+          function setSendEnabled() {
+            const hasText = (input.value || '').trim().length > 0;
+            const hasUpload = !!(pendingUpload && pendingUpload.url);
+            btn.disabled = !(hasText || hasUpload);
+          }
+
+          function showPreviewUploading(file) {
+            if (!filePreviewEl) return;
+            const isImg = file.type && file.type.startsWith('image/');
+            const sizeKb = Math.round((file.size || 0) / 1024);
+
+            filePreviewEl.style.display = 'block';
+            filePreviewEl.innerHTML = `
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${isImg
+                  ? `<img id="cxPreviewThumb" style="width:42px;height:42px;object-fit:cover;border-radius:6px;border:1px solid #1F253C;">`
+                  : `<div style="width:42px;height:42px;border-radius:6px;background:#1A1F30;border:1px solid #1F253C;display:flex;align-items:center;justify-content:center;">📎</div>`
+                }
+                <div style="min-width:0;flex:1;">
+                  <div style="font-weight:800;color:#E5F3FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(file.name)}</div>
+                  <div style="font-size:12px;color:#7A90B8;">${sizeKb} KB • Đang tải lên...</div>
+                </div>
+                <button id="cxRemoveUpload" type="button" style="background:transparent;border:none;color:#FF40FF;font-size:18px;cursor:pointer;">✕</button>
+              </div>
+            `;
+
+            document.getElementById('cxRemoveUpload')?.addEventListener('click', () => {
+              pendingUpload = null;
+              if (fileInputEl) fileInputEl.value = '';
+              if (filePreviewEl) { filePreviewEl.style.display = 'none'; filePreviewEl.innerHTML = ''; }
+              setSendEnabled();
+            });
+
+            if (isImg) {
+              const img = document.getElementById('cxPreviewThumb');
+              if (img) img.src = URL.createObjectURL(file);
+            }
+          }
+
+          function showPreviewDone(file, url) {
+            if (!filePreviewEl) return;
+            const isImg = file.type && file.type.startsWith('image/');
+            const sizeKb = Math.round((file.size || 0) / 1024);
+
+            filePreviewEl.style.display = 'block';
+            filePreviewEl.innerHTML = `
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${isImg
+                  ? `<img style="width:42px;height:42px;object-fit:cover;border-radius:6px;border:1px solid #1F253C;" src="${esc(url)}">`
+                  : `<div style="width:42px;height:42px;border-radius:6px;background:#1A1F30;border:1px solid #1F253C;display:flex;align-items:center;justify-content:center;">📎</div>`
+                }
+                <div style="min-width:0;flex:1;">
+                  <div style="font-weight:800;color:#E5F3FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(file.name)}</div>
+                  <div style="font-size:12px;color:#7A90B8;">${sizeKb} KB • Đã tải lên</div>
+                  <div style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    <a href="${esc(url)}" target="_blank" rel="noopener" style="color:#00E6E6;text-decoration:underline;">${esc(url)}</a>
+                  </div>
+                </div>
+                <button id="cxRemoveUpload2" type="button" style="background:transparent;border:none;color:#FF40FF;font-size:18px;cursor:pointer;">✕</button>
+              </div>
+            `;
+
+            document.getElementById('cxRemoveUpload2')?.addEventListener('click', () => {
+              pendingUpload = null;
+              if (fileInputEl) fileInputEl.value = '';
+              if (filePreviewEl) { filePreviewEl.style.display = 'none'; filePreviewEl.innerHTML = ''; }
+              setSendEnabled();
+            });
+          }
+
+          async function uploadTo(endpoint, file) {
+            const fd = new FormData();
+            fd.append('file', file);
+
+            const res = await fetch(endpoint, { method: 'POST', body: fd });
+            if (!res.ok) throw new Error(`Upload fail ${endpoint} (HTTP ${res.status})`);
+
+            const ct = (res.headers.get('content-type') || '').toLowerCase();
+            if (ct.includes('application/json')) {
+              const j = await res.json();
+              const url = (j && (j.url || j.path)) || (j && j.data && j.data.url) || '';
+              return String(url || '').trim();
+            }
+            const t = (await res.text() || '').trim();
+            return t;
+          }
+
+          async function uploadFileSmart(file) {
+            let lastErr = null;
+            for (const ep of __uploadCandidates) {
+              try {
+                const url = await uploadTo(ep, file);
+                if (url) return url;
+                lastErr = new Error('Empty url from ' + ep);
+              } catch (e) {
+                lastErr = e;
+              }
+            }
+            throw (lastErr || new Error('Upload failed'));
+          }
+
+          async function handlePickedFile(file) {
+            if (!file) return;
+
+            const isImg = file.type && file.type.startsWith('image/');
+            pendingUpload = {
+              kind: isImg ? 'image' : 'file',
+              name: file.name || 'file',
+              size: file.size || 0,
+              url: '',
+              file
+            };
+
+            showPreviewUploading(file);
+            btn.disabled = true;
+
+            try {
+              const url = await uploadFileSmart(file);
+              pendingUpload.url = url;
+              showPreviewDone(file, url);
+              setSendEnabled();
+            } catch (e) {
+              console.error('Upload error:', e);
+              alert('Upload thất bại. Hãy kiểm tra endpoint upload hoặc console.');
+              pendingUpload = null;
+              if (filePreviewEl) { filePreviewEl.style.display = 'none'; filePreviewEl.innerHTML = ''; }
+              setSendEnabled();
+            }
+          }
+
+          fileInputEl?.addEventListener('change', function () {
+            const f = this.files && this.files[0];
+            if (!f) return;
+            handlePickedFile(f);
+          });
+
+          /* =========================
+             GLOBAL TRANSLATE (GIỮ NGUYÊN Ý)
+          ========================= */
+          let globalTranslateState = 'original';
+          let globalTargetLanguage = 'vi';
+          let globalSourceLanguage = 'auto';
+
+          async function translateContentElement(contentEl, targetLang, sourceLang) {
+            if (!contentEl) return;
+            const originalTextAttr = contentEl.getAttribute('data-original-text');
+            const translatedTextAttr = contentEl.getAttribute('data-translated-text');
+            const currentState = contentEl.getAttribute('data-state') || 'original';
+            const currentText = (originalTextAttr || contentEl.textContent || '').trim();
+            if (!currentText) return;
+
+            if (translatedTextAttr && currentState === 'original') {
+              contentEl.textContent = translatedTextAttr;
+              contentEl.setAttribute('data-state', 'translated');
+              return;
+            }
+
+            if (!originalTextAttr) contentEl.setAttribute('data-original-text', currentText);
+
+            const previousText = contentEl.textContent;
+            contentEl.textContent = '... Đang dịch, vui lòng chờ...';
+
+            try {
+              const response = await fetch('/api/v1/ai/translate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ Text: currentText, TargetLanguage: targetLang, SourceLanguage: sourceLang || 'auto' })
+              });
+
+              if (!response.ok) throw new Error('Lỗi gọi dịch vụ dịch thuật.');
+              const data = await response.json();
+              const translatedText = (data && data.translation) ? String(data.translation) : currentText;
+
+              contentEl.setAttribute('data-translated-text', translatedText);
+              contentEl.setAttribute('data-state', 'translated');
+              contentEl.textContent = translatedText;
+            } catch (err) {
+              console.error('Translation error:', err);
+              contentEl.textContent = previousText;
+            }
+          }
+
+          async function applyGlobalTranslate(sourceLang, targetLang, toggleButton) {
+            const contents = document.querySelectorAll('.message .bubble .content.can-translate');
+            if (!contents.length) return;
+            if (toggleButton) toggleButton.disabled = true;
+
+            try {
+              await Promise.all([...contents].map(el => translateContentElement(el, targetLang, sourceLang)));
+              globalTranslateState = 'translated';
+              globalTargetLanguage = targetLang;
+              globalSourceLanguage = sourceLang || 'auto';
+              if (toggleButton) toggleButton.textContent = 'Hiển thị gốc';
+            } finally {
+              if (toggleButton) toggleButton.disabled = false;
+            }
+          }
+
+          function revertGlobalTranslate(toggleButton) {
+            const contents = document.querySelectorAll('.message .bubble .content.can-translate');
+            contents.forEach(el => {
+              const originalText = el.getAttribute('data-original-text');
+              if (originalText) {
+                el.textContent = originalText;
+                el.setAttribute('data-state', 'original');
+              }
+            });
+            globalTranslateState = 'original';
+            if (toggleButton) toggleButton.textContent = 'Dịch';
+          }
+
+          const translateToggleBtn = document.getElementById('translateToggleBtn');
+          const translateLangSelect = document.getElementById('translateLang');
+          const translateSourceSelect = document.getElementById('translateSource');
+
+          if (translateToggleBtn && translateLangSelect) {
+            translateToggleBtn.addEventListener('click', function () {
+              if (globalTranslateState === 'original') {
+                const to = translateLangSelect.value || 'vi';
+                const from = translateSourceSelect ? (translateSourceSelect.value || 'auto') : 'auto';
+                applyGlobalTranslate(from, to, translateToggleBtn);
+              } else {
+                revertGlobalTranslate(translateToggleBtn);
+              }
+            });
+
+            translateLangSelect.addEventListener('change', function () {
+              if (globalTranslateState === 'translated') {
+                const to = translateLangSelect.value || 'vi';
+                const from = translateSourceSelect ? (translateSourceSelect.value || globalSourceLanguage || 'auto') : (globalSourceLanguage || 'auto');
+                applyGlobalTranslate(from, to, translateToggleBtn);
+              }
+            });
+
+            translateSourceSelect?.addEventListener('change', function () {
+              if (globalTranslateState === 'translated') {
+                const from = translateSourceSelect.value || 'auto';
+                const to = translateLangSelect.value || globalTargetLanguage || 'vi';
+                applyGlobalTranslate(from, to, translateToggleBtn);
+              }
+            });
+          }
+
+          document.getElementById('pinnedInfoArea')?.addEventListener('click', function (e) {
+            e.preventDefault();
+            jumpToPin();
+          });
+
+
+
+          /* =========================
+             RENDER MESSAGE (FIX IMG/FILE WITH CAPTION)
+          ========================= */
+          function renderMessage(m, append = true) {
+            const mine = (m.authorId || "") === meId;
+            const pinnedClass = m.isPinned ? " pinned" : "";
+            const d = m.iso ? new Date(m.iso) : new Date();
+
+            if (append) ensureDateDivider(d);
+
+            // compact
+            let isCompact = false;
+            if (append && list) {
+              let prev = list.lastElementChild;
+              while (prev && !prev.classList.contains("message")) prev = prev.previousElementSibling;
+
+              if (prev && prev.classList.contains("message")) {
+                const prevAuthor = prev.dataset.authorId || "";
+                const prevIso = prev.dataset.iso;
+                const prevDate = prevIso ? new Date(prevIso) : null;
+                if (prevAuthor && prevAuthor === (m.authorId || "")) {
+                  let diffMs = 0;
+                  if (prevDate) diffMs = Math.abs(d.getTime() - prevDate.getTime());
+                  if (!prevDate || diffMs <= 5 * 60 * 1000) isCompact = true;
+                }
+              }
+            }
+
+            const row = document.createElement("div");
+            row.className = "message" + (mine ? " self" : "") + pinnedClass + (isCompact ? " compact" : "");
+            row.dataset.id = m.id;
+            row.dataset.authorId = m.authorId || "";
+            row.dataset.iso = m.iso || d.toISOString();
+
+            const displayName = m.displayName || m.userName || "Ẩn danh";
+
+            // reply quote
+            let replyHtml = "";
+            if (m.replyToId && m.replyToName) {
+              replyHtml = `
+                <div class="reply-quote" onclick="highlightMessage(${m.replyToId})">
+                  <i class="fa fa-share"></i> Trả lời <b>${esc(m.replyToName)}</b>:
+                  <span style="font-style:italic">${esc(m.replyToText || "...")}</span>
+                </div>`;
+            }
+
+            const av = document.createElement("div");
+            av.className = "avatar";
+            if (m.avatarUrl) av.innerHTML = `<img src="${esc(m.avatarUrl)}" alt="avatar">`;
+            else av.textContent = (displayName || "?").charAt(0).toUpperCase();
+            if (m.authorId) {
+              av.setAttribute("data-user-id", m.authorId);
+              av.setAttribute("data-user-name", displayName || "");
+            }
+            if (isCompact) av.classList.add("avatar-hidden");
+
+            const bubble = document.createElement("div");
+            bubble.className = "bubble";
+                av.style.pointerEvents = "auto";
+        av.style.cursor = "pointer";
+        bubble.querySelector(".meta")?.style.setProperty("pointer-events","auto","important");
+        bubble.querySelector(".msg-user")?.style.setProperty("pointer-events","auto","important");
+
+            const rawText = m.text || "";
+            let contentHtml = "";
+            let voiceUrl = null;
+
+            // helper parse first line + caption
+            function splitFirstLine(s) {
+              const parts = String(s || '').split('\n');
+              const first = (parts.shift() || '').trim();
+              const rest = parts.join('\n').trim();
+              return { first, rest };
+            }
+
+            if (rawText.startsWith("[VOICE]")) {
+              voiceUrl = rawText.substring(7).trim();
+              contentHtml = `<audio controls src="${esc(voiceUrl)}" style="max-width:300px;border-radius:6px;"></audio>`;
+            } else if (m.isDeleted) {
+              contentHtml = "<i>[đã xoá]</i>";
+            } else if (rawText.startsWith("[STICKER]")) {
+              const url = rawText.replace("[STICKER]", "").trim();
+              contentHtml = `<img src="${esc(url)}" style="max-height:100px;border-radius:6px;">`;
+            } else if (rawText.startsWith("[IMG]")) {
+              const payload = rawText.substring(5);
+              const { first: url, rest: caption } = splitFirstLine(payload);
+              contentHtml = `
+                <a href="${esc(url)}" target="_blank" rel="noopener">
+                  <img src="${esc(url)}" style="max-width:260px;max-height:260px;border-radius:6px;border:1px solid #1F253C;">
+                </a>
+                ${caption ? `<div style="margin-top:6px;color:#E5F3FF;white-space:pre-wrap;">${esc(caption)}</div>` : ``}
+              `;
+            } else if (rawText.startsWith("[FILE]")) {
+              const payload = rawText.substring(6);
+              const { first: firstLine, rest: caption } = splitFirstLine(payload);
+              const parts = firstLine.split("|");
+              const url = (parts[0] || "").trim();
+              const filename = (parts[1] || "Tải file").trim();
+
+              contentHtml = `
+                <a href="${esc(url)}" target="_blank" rel="noopener" style="color:#00E6E6;text-decoration:underline;">
+                  📎 ${esc(filename)}
+                </a>
+                ${caption ? `<div style="margin-top:6px;color:#E5F3FF;white-space:pre-wrap;">${esc(caption)}</div>` : ``}
+              `;
+            } else {
+              const safeText = esc(rawText).replace(mentionRegex, (all, sp, n) => {
+                const isMe = n.toLowerCase() === (meName || "").toLowerCase();
+                return sp + `<span class="mention${isMe ? " mention-me" : ""}">@@${n}</span>`;
+              });
+              contentHtml = safeText;
+            }
+
+            const metaHtml = isCompact
+              ? `
+                <span class="time time-compact" title="${esc(d.toLocaleString())}">${esc(fmt.format(d))}</span>
+                ${m.updatedIso ? `<span class="edited">(đã chỉnh sửa)</span>` : ``}
+              `
+              : `
+                <span class="msg-user" data-user-id="${esc(m.authorId || "")}" data-user-name="${esc(displayName || "")}">
+                  ${esc(displayName || "Ẩn danh")}
+                </span>
+                <span class="time" title="${esc(d.toLocaleString())}">${esc(fmt.format(d))}</span>
+                ${m.updatedIso ? `<span class="edited">(đã chỉnh sửa)</span>` : ``}
+              `;
+
+            bubble.innerHTML = `
+              ${replyHtml}
+              <div class="meta">${metaHtml}</div>
+              <div class="content">${contentHtml}</div>
+            `;
+
+            row.appendChild(av);
+            row.appendChild(bubble);
+
+            // translate only plain text
+            const isPlainText =
+              !m.isDeleted &&
+              !rawText.startsWith("[VOICE]") &&
+              !rawText.startsWith("[STICKER]") &&
+              !rawText.startsWith("[IMG]") &&
+              !rawText.startsWith("[FILE]");
+
+            if (isPlainText) {
+              const contentNode = bubble.querySelector(".content");
+              if (contentNode) {
+                contentNode.classList.add("can-translate");
+                if (globalTranslateState === "translated") {
+                  translateContentElement(contentNode, globalTargetLanguage, globalSourceLanguage);
+                }
+              }
+            }
+
+            if (append) list.appendChild(row);
+            else {
+              const old = list.querySelector(`.message[data-id="${m.id}"]`);
+              if (old) list.replaceChild(row, old);
+              else list.appendChild(row);
+            }
+
+            if (autoScroll) scrollToBottom();
+            else jump?.classList.add("show");
+          }
+
+          window.highlightMessage = function (messageId) {
+            const row = document.querySelector('.message[data-id="' + messageId + '"]');
+            if (!row) return;
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            row.classList.add('selected-search');
+            setTimeout(() => row.classList.remove('selected-search'), 3000);
+          };
+
+          HISTORY.forEach(h => renderMessage(h, true));
+          scrollToBottom();
+
+          (function initPinnedFromHistory() {
+            if (!Array.isArray(HISTORY) || HISTORY.length === 0) return;
+            const pinnedFromHistory = HISTORY.find(m => m.isPinned);
+            if (!pinnedFromHistory) return;
+
+            const bar = document.getElementById("pinnedBar");
+            const contentEl = document.getElementById("pinnedContent");
+            if (bar && contentEl) {
+              bar.style.display = "flex";
+              contentEl.textContent = pinnedFromHistory.text || "";
+              currentPinnedId = pinnedFromHistory.id;
+            }
+          })();
+
+          /* =========================
+             SIGNALR CHAT
+          ========================= */
+          let connection = null;
+
+          async function ensureConnected() {
+            await __loadSignalR;
+            if (!window.signalR || !signalR.HubConnectionBuilder) throw new Error('SignalR not loaded');
+
+            if (!connection) {
+              connection = new signalR.HubConnectionBuilder()
+                .withUrl(HUB)
+                .withAutomaticReconnect()
+                .build();
+                   // ✅ PARTICIPANTS (TEXT ROOM) - đặt trong if(!connection)
+        connection.on("RoomParticipantsUpdated", function (roomId, participants) {
+      // ✅ Chỉ nhận đúng room đang xem
+      const rid = Number(roomId);
+      if (MODE !== "room") return;
+      if (!TARGET || rid !== Number(TARGET)) return;
+
+      console.log("RoomParticipantsUpdated OK", rid, participants);
+
+      renderParticipants("textParticipantsList", participants);
+
+      const online = (Array.isArray(participants) ? participants : [])
+        .map(x => String(
+          x?.displayName ?? x?.DisplayName ??
+          x?.userName ?? x?.UserName ??
+          x?.name ?? x?.Name ?? ""
+        ).trim())
+        .filter(Boolean);
+
+      window.__onlineMemberSet = new Set(online);
+      window.__roomMemberDirectory = uniqNames([ ...(window.__roomMemberDirectory || []), ...online ]);
+    });
+
+
+              const receiveEvent = MODE === 'room' ? 'ReceiveMessage' : 'ReceiveDirectMessage';
+              const editEvent = MODE === 'room' ? 'MessageEdited' : 'DirectMessageEdited';
+              const deleteEvent = MODE === 'room' ? 'MessageDeleted' : 'DirectMessageDeleted';
+
+              connection.on(receiveEvent, msg => renderMessage(msg));
+
+              connection.on(editEvent, ev => {
+                const row = list.querySelector(`.message[data-id="${ev.id}"]`);
+                if (!row) return;
+                const name = row.querySelector('.meta .msg-user')?.textContent || 'Ẩn danh';
+                renderMessage({
+                  id: ev.id,
+                  authorId: row.dataset.authorId || '',
+                  userName: name,
+                  text: ev.text,
+                  iso: row.dataset.iso,
+                  updatedIso: ev.updatedIso,
+                  isDeleted: false
+                }, false);
+              });
+
+              connection.on(deleteEvent, ev => {
+                const row = list.querySelector(`.message[data-id="${ev.id}"]`);
+                if (!row) return;
+                row.classList.add('deleted');
+                const c = row.querySelector('.content');
+                if (c) c.innerHTML = '<i>[đã xoá]</i>';
+              });
+
+              
+
+
+              // Pin event
+              connection.on("MessagePinned", (msgId, isPinned) => {
+                const row = document.querySelector('.message[data-id="' + msgId + '"]');
+                if (!row) return;
+
+                row.classList.toggle("pinned", !!isPinned);
+
+                if (isPinned) {
+                  const contentEl = row.querySelector('.content');
+                  const text = contentEl ? contentEl.innerText : '';
+                  const bar = document.getElementById('pinnedBar');
+                  const pinnedContent = document.getElementById('pinnedContent');
+                  if (bar && pinnedContent) {
+                    bar.style.display = 'flex';
+                    pinnedContent.textContent = text;
+                  }
+                  currentPinnedId = msgId;
+                } else {
+                  if (currentPinnedId == msgId) hidePinBar();
+                }
+              });
+            }
+
+            if (connection.state !== signalR.HubConnectionState.Connected) {
+              await connection.start();
+              await connection.invoke(MODE === 'room' ? 'JoinRoom' : 'JoinThread', TARGET);
+              try { await connection.invoke("GetOnlineUsers"); } catch { }
+            }
+            return connection;
+          }
+
+          async function pinMessage(messageId) {
+            try {
+              await ensureConnected();
+              await connection.invoke("TogglePin", parseInt(messageId));
+            } catch (err) {
+              console.error("Lỗi ghim:", err);
+              alert("Lỗi: " + err.toString());
+            }
+          }
+
+          async function deleteMessage(messageId) {
+            if (!messageId) return;
+            const ok = window.confirm("Bạn có chắc muốn xoá tin nhắn này không?");
+            if (!ok) return;
+
+            try {
+              await ensureConnected();
+              await connection.invoke("DeleteMessage", parseInt(messageId));
+            } catch (err) {
+              console.error("Lỗi xoá:", err);
+              alert("Không xoá được tin nhắn. Xem console để biết thêm chi tiết.");
+            }
+          }
+
+          /* =========================
+             SEND (WITH UPLOAD TAG)
+          ========================= */
+          async function send() {
+            let text = (input.value || '').trim();
+
+            // nếu có upload => prepend tag + caption
+            if (pendingUpload && pendingUpload.url) {
+              const tag = (pendingUpload.kind === 'image')
+                ? `[IMG]${pendingUpload.url}`
+                : `[FILE]${pendingUpload.url}|${pendingUpload.name}`;
+
+              text = text ? `${tag}\n${text}` : tag;
+            }
+
+            if (!text) return;
+
+            const replyIdToSend = currentReplyId ? parseInt(currentReplyId) : null;
+
+            try {
+              await ensureConnected();
+              if (MODE === 'room') {
+                await connection.invoke('SendMessage', TARGET, text, replyIdToSend);
+              } else {
+                await connection.invoke('SendDirectMessage', TARGET, text);
+              }
+
+              // reset UI
+              input.value = '';
+              cancelReply();
+
+              pendingUpload = null;
+              if (fileInputEl) fileInputEl.value = '';
+              if (filePreviewEl) { filePreviewEl.style.display = 'none'; filePreviewEl.innerHTML = ''; }
+
+              autoScroll = true;
+              jump?.classList.remove('show');
+              setSendEnabled();
+              scrollToBottom();
+            } catch (err) {
+              console.error('Send lỗi:', err);
+            }
+          }
+
+          input.addEventListener('input', setSendEnabled);
+          input.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              send();
+            }
+          });
+          btn.addEventListener('click', send);
+
+          // Auto scroll
+          list.addEventListener('scroll', () => {
+            autoScroll = isNearBottom();
+            if (autoScroll) jump?.classList.remove('show');
+          });
+          jump?.addEventListener('click', () => {
+            scrollToBottom();
+            jump.classList.remove('show');
+            autoScroll = true;
+          });
+
+          /* =========================
+             EMOJI / STICKER
+          ========================= */
+              const emojiBtn = document.getElementById('emojiBtn');
+        const emojiPopover = document.getElementById('emojiPopover');
+        const emojiClose = document.getElementById('emojiClose');
+        const emojiPicker = document.getElementById('emojiPicker');
+
+        function openEmoji(){
+          if (!emojiPopover) return;
+          emojiPopover.style.display = 'block';
+        }
+
+        function closeEmoji(){
+          if (!emojiPopover) return;
+              emojiPopover.style.display = 'none';
+        }
+
+        emojiBtn?.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!emojiPopover) return;
+          const isOpen = emojiPopover.style.display === 'block';
+          isOpen ? closeEmoji() : openEmoji();
+        });
+
+        emojiClose?.addEventListener('click', (e) => {
+          e.preventDefault();
+          closeEmoji();
+        });
+
+        // click ngoài để đóng
+            // click ngoài để đóng (FIX SHADOW DOM)
+        document.addEventListener('pointerdown', (e) => {
+          if (!emojiPopover || emojiPopover.style.display !== 'block') return;
+
+          const path = e.composedPath ? e.composedPath() : [];
+          const clickedInside =
+            (path && path.includes(emojiPopover)) ||
+            (path && path.includes(emojiBtn)) ||
+            emojiPopover.contains(e.target) || // fallback
+            e.target === emojiBtn;
+
+          if (!clickedInside) closeEmoji();
+        }, true);
+
+
+            // ✅ bind 1 lần bằng cờ dataset
+        if (emojiPicker && emojiPicker.dataset.bound !== '1') {
+          emojiPicker.dataset.bound = '1';
+
+          emojiPicker.addEventListener('emoji-click', (e) => {
+            const uni = e?.detail?.unicode || '';
+            if (!uni) return;
+
+            input.value = (input.value || '') + uni;
+            setSendEnabled();            // đừng set btn.disabled thủ công
+            input.focus();
+            closeEmoji();
+          });
+        }
+
+
+          /* =========================
+             VOICE UPLOAD (GIỮ NGUYÊN LOGIC CỦA BẠN)
+          ========================= */
+          if (VOICE) {
+            const startBtn = document.getElementById('startRec');
+            const stopBtn = document.getElementById('stopRec');
+            const audioEl = document.getElementById('voicePreview');
+
+            if (startBtn && stopBtn && audioEl) {
+              let mediaRecorder, audioChunks = [];
+              startBtn.onclick = async () => {
+                try {
+                  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                  mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+                  audioChunks = [];
+                  mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+                  mediaRecorder.onstop = async () => {
+                    const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                    const fd = new FormData();
+                    fd.append('file', blob, 'voice.webm');
+                    const res = await fetch('/Upload/Voice', { method: 'POST', body: fd });
+                    if (!res.ok) return alert('Upload voice thất bại');
+                    const url = (await res.text() || '').trim();
+                    audioEl.src = url;
+                    audioEl.style.display = 'block';
+                    input.value = `[VOICE]${url}`;
+                    setSendEnabled();
+                  };
+                  mediaRecorder.start();
+                  startBtn.disabled = true;
+                  stopBtn.disabled = false;
+                } catch (e) {
+                  console.error(e);
+                  alert('Không truy cập micro: ' + e);
+                }
+              };
+              stopBtn.onclick = () => {
+                try { mediaRecorder?.stop(); } catch { }
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+              };
+            }
+          }
+
+              /* =========================
+           VOICE REALTIME (GIỮ NGUYÊN – chỉ bổ sung expose + mute/deafen thật)
+        ========================= */
+        (function () {
+          const joinBtn  = document.getElementById('btnJoinVoice');
+          const leaveBtn = document.getElementById('btnLeaveVoice');
+          const muteBtn  = document.getElementById('btnMuteVoice');
+          const statusEl = document.getElementById('voiceStatus');
+          if (!joinBtn || !leaveBtn || !muteBtn || !statusEl) return;
+
+          let voiceConn = null;
+          let micStream = null;
+          let inCall = false;
+          let muted = false;
+          let deafened = false;
+          let recOptions = null;
+          let currentRecorder = null;
+          let recTimerId = null;
+
+          // ---- ADD: helper sync + expose state ----
+          function emitVoiceState() {
+            window.dispatchEvent(new CustomEvent("voice-state-changed", {
+              detail: { inCall, muted, deafened, roomId: String(TARGET) }
+            }));
+          }
+
+          function setMicTrackEnabled(enabled) {
+            try { micStream?.getAudioTracks?.().forEach(t => t.enabled = !!enabled); } catch {}
+          }
+          // -----------------------------------------
+
+          function stopRecorderLoop() {
+            if (recTimerId) { clearTimeout(recTimerId); recTimerId = null; }
+            try { currentRecorder && currentRecorder.stop(); } catch { }
+            currentRecorder = null;
+          }
+
+          function stopMedia() {
+            stopRecorderLoop();
+            if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+          }
+
+          async function ensureVoiceConnection() {
+            await __loadSignalR;
+            if (!window.signalR) throw new Error('SignalR not loaded');
+
+            if (!voiceConn) {
+              voiceConn = new signalR.HubConnectionBuilder()
+                .withUrl(VOICE_HUB)
+                .withAutomaticReconnect()
+                .build();
+
+              voiceConn.on('ReceiveVoice', dataUrl => {
+                if (!dataUrl || deafened) return;     // ✅ deafen thật: không phát
+                const audio = new Audio(dataUrl);
+                audio.play().catch(() => {});
+              });
+
+              voiceConn.on("VoiceParticipantsUpdated", function (roomId, participants) {
+                renderParticipants("voiceParticipantsList", participants);
+              });
+
+              voiceConn.onclose(() => {
+                statusEl.textContent = 'Đã ngắt kết nối voice';
+                inCall = false; muted = false; deafened = false;
+                stopMedia();
+                renderParticipants("voiceParticipantsList", []);
+                emitVoiceState(); // ✅
+              });
+            }
+
+            if (voiceConn.state !== signalR.HubConnectionState.Connected) {
+              await voiceConn.start();
+              await voiceConn.invoke('JoinVoiceRoom', String(TARGET));
+            }
+            return voiceConn;
+          }
+
+          function startRecorderLoop() {
+            if (!inCall || !micStream) return;
+            stopRecorderLoop();
+
+            if (!recOptions) {
+              recOptions = {};
+              const candidates = ['audio/ogg;codecs=opus','audio/webm;codecs=opus','audio/ogg','audio/webm'];
+              for (const t of candidates) {
+                if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) { recOptions.mimeType = t; break; }
+              }
+            }
+
+            const recorder = recOptions.mimeType ? new MediaRecorder(micStream, recOptions) : new MediaRecorder(micStream);
+            currentRecorder = recorder;
+            const chunks = [];
+
+            recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+            recorder.onstop = () => {
+              currentRecorder = null;
+              recTimerId = null;
+
+              if (!inCall || muted || !chunks.length) {
+                if (inCall && !muted) startRecorderLoop();
+                return;
+              }
+
+              const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+              const reader = new FileReader();
+              reader.onloadend = () => {
+                const dataUrl = reader.result;
+                if (typeof dataUrl === 'string' && voiceConn && voiceConn.state === signalR.HubConnectionState.Connected) {
+                  voiceConn.invoke('SendVoice', String(TARGET), dataUrl).catch(console.error);
+                }
+                if (inCall && !muted) startRecorderLoop();
+              };
+              reader.readAsDataURL(blob);
+            };
+
+            recorder.start();
+            recTimerId = setTimeout(() => {
+              try { if (recorder.state === 'recording') recorder.stop(); } catch { }
+            }, 400);
+          }
+
+          async function joinCall() {
+            try {
+              statusEl.textContent = 'Đang kết nối voice...';
+              micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+              await ensureVoiceConnection();
+              inCall = true; muted = false; deafened = false;
+
+              setMicTrackEnabled(true);  // ✅ bật mic track
+              statusEl.textContent = 'Đang trong voice';
+              emitVoiceState();          // ✅ sync tray
+
+              startRecorderLoop();
+            } catch (e) {
+              console.error(e);
+              statusEl.textContent = 'Không truy cập micro hoặc voiceHub';
+              stopMedia();
+              emitVoiceState();          // ✅ sync tray
+            }
+          }
+
+          async function leaveCall() {
+            inCall = false; muted = false; deafened = false;
+
+            setMicTrackEnabled(false);   // ✅ tắt track
+            statusEl.textContent = 'Đã rời khỏi voice';
+            stopMedia();
+            renderParticipants("voiceParticipantsList", []);
+            emitVoiceState();            // ✅ sync tray
+
+            try { if (voiceConn) await voiceConn.invoke('LeaveVoiceRoom', String(TARGET)); } catch {}
+          }
+
+          function toggleMute() {
+            if (!inCall) return;
+            muted = !muted;
+
+            // ✅ mute thật: disable mic track
+            setMicTrackEnabled(!muted);
+
+            statusEl.textContent = muted ? 'Đang mute' : 'Đang trong voice';
+            emitVoiceState(); // ✅ sync tray
+          }
+
+          function toggleDeafen() {
+            if (!inCall) return;
+            deafened = !deafened;
+
+            // ✅ deafen => auto mute
+            if (deafened) muted = true;
+            setMicTrackEnabled(!muted);
+
+            statusEl.textContent = deafened ? 'Đang tắt tiếng' : (muted ? 'Đang mute' : 'Đang trong voice');
+            emitVoiceState(); // ✅ sync tray
+          }
+
+          // ✅ giữ nguyên bind cũ
+          joinBtn.addEventListener('click', joinCall);
+          leaveBtn.addEventListener('click', () => { if (inCall) leaveCall(); });
+          muteBtn.addEventListener('click', toggleMute);
+          window.addEventListener('beforeunload', () => { if (inCall) leaveCall(); });
+
+              window.__voiceControl = {
+          join: joinCall,
+          leave: leaveCall,
+          toggleMute,
+          toggleDeafen,
+          getState: () => ({ inCall, muted, deafened, roomId: String(TARGET) })
+        };
+
+          if (ROOM_TYPE === 'voice') {
+            joinBtn.style.display = 'none';
+            joinCall();
+          }
+        })();
+
+
+          /* =========================
+             PARTICIPANTS RENDER
+          ========================= */
+                 function renderParticipants(listId, participants) {
+      const ul = document.getElementById(listId);
+      if (!ul) return;
+
+      const arr = Array.isArray(participants) ? participants : [];
+      ul.innerHTML = "";
+
+      arr.forEach(p => {
+        let name = "";
+
+        if (typeof p === "string") {
+          name = p.trim();
+        } else if (p && typeof p === "object") {
+          name = String(
+            p.displayName ?? p.DisplayName ??
+            p.userName ?? p.UserName ??
+            p.name ?? p.Name ?? ""
+          ).trim();
+        }
+
+        if (!name) return;
+
+        const li = document.createElement("li");
+        li.className = "participants-item";
+
+        const ava = document.createElement("div");
+        ava.className = "participants-ava";
+        ava.textContent = (name[0] || "?").toUpperCase();
+
+        const nm = document.createElement("div");
+        nm.className = "participants-name";
+        nm.textContent = name;
+
+        li.appendChild(ava);
+        li.appendChild(nm);
+        ul.appendChild(li);
+      });
+    }
+
+
+
+            
+
+
+
+
+
+
+          
+
+        // init state 1 lần
+       
+
+          /* =========================
+             INIT CONNECT + SEND BUTTON STATE
+          ========================= */
+          ensureConnected().catch(() => {});
+          setSendEnabled();
+        });
+</script>
+<script>
+    /* =========================================================
+       PATCH: Invite/CopyID không bấm được
+       - bind bằng CAPTURE + pointerup + stopImmediatePropagation
+       - clipboard fail -> prompt
+    ========================================================= */
+    (function () {
+      "use strict";
+
+      function onReady(fn) {
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn);
+        else fn();
+      }
+
+      function showCxToast(msg) {
+        const t = document.getElementById("cxToast");
+        if (!t) { alert(msg); return; }
+        t.textContent = msg;
+        t.style.display = "block";
+        clearTimeout(t.__tid);
+        t.__tid = setTimeout(() => (t.style.display = "none"), 1600);
+      }
+
+      async function copyTextSmart(text) {
+        const value = String(text ?? "").trim();
+        if (!value) return false;
+
+        if (navigator.clipboard && window.isSecureContext) {
+          try { await navigator.clipboard.writeText(value); return true; } catch {}
+        }
+
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = value;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.top = "-1000px";
+          ta.style.left = "-1000px";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, ta.value.length);
+          const ok = document.execCommand("copy");
+          ta.remove();
+          if (ok) return true;
+        } catch {}
+
+        window.prompt("Copy link này (Ctrl+C rồi Enter):", value);
+        return false;
+      }
+
+      function buildRoomJoinLink(roomId) {
+        return `${location.origin}/Chat/Join/${encodeURIComponent(String(roomId))}`;
+      }
+
+      function getServerId(root) {
+        // Nếu bạn có serverId -> đặt data-server-id ở #chatRoot (mục 2 bên dưới)
+        const ds = Number(root?.dataset?.serverId || 0);
+        return ds > 0 ? ds : 0;
+      }
+
+      async function getBestInviteLink(root, roomId) {
+        const serverId = getServerId(root);
+
+        // Nếu có endpoint tạo invite server
+        if (serverId > 0) {
+          try {
+            const res = await fetch(`/Invites/Create?serverId=${encodeURIComponent(String(serverId))}`, {
+              method: "POST",
+              headers: { "Accept": "application/json,text/plain,*/*" }
+            });
+
+            if (res.ok) {
+              const raw = (await res.text()) || "";
+              let url = "";
+              try {
+                const j = JSON.parse(raw);
+                url = String(j?.url || j?.link || j?.inviteUrl || "").trim();
+              } catch {
+                url = raw.trim();
+              }
+              if (url) return url;
+            }
+          } catch {}
+        }
+
+        // fallback: link join room
+        return buildRoomJoinLink(roomId);
+      }
+
+      function bindHard(el, handler) {
+        if (!el) return;
+        if (el.dataset.boundHard === "1") return;
+        el.dataset.boundHard = "1";
+
+        const wrap = async (e) => {
+          // chặn mọi thứ khác ăn click
+          e?.preventDefault?.();
+          e?.stopPropagation?.();
+          e?.stopImmediatePropagation?.();
+          try { await handler(e); } catch (err) { console.error(err); }
+        };
+
+        el.addEventListener("pointerup", wrap, true);
+        el.addEventListener("click", wrap, true);
+        el.addEventListener("mousedown", (e) => e.stopImmediatePropagation?.(), true);
+      }
+
+      onReady(() => {
+        const root = document.getElementById("chatRoot");
+        if (!root) return;
+
+        const MODE = root.dataset.mode || "room";
+        const TARGET = Number(root.dataset.target || 0);
+
+
+      });
+    })();
+</script>
+
+<script>
+    /* =========================================================
+       CHANNEL CONTEXT MENU INVITE (ĐÚNG YÊU CẦU)
+       - Invite nằm trong menu chuột phải #chanMenu
+       - Không tạo thêm nút header
+       - Copy robust: clipboard + execCommand + prompt fallback
+    ========================================================= */
+    (function () {
+      "use strict";
+
+      function onReady(fn) {
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn);
+        else fn();
+      }
+
+      function showCxToast(msg) {
+        const t = document.getElementById("cxToast");
+        if (!t) { alert(msg); return; }
+        t.textContent = msg;
+        t.style.display = "block";
+        clearTimeout(t.__tid);
+        t.__tid = setTimeout(() => (t.style.display = "none"), 1500);
+      }
+
+      async function copyTextSmart(text) {
+        const value = String(text ?? "").trim();
+        if (!value) return false;
+
+        // clipboard api (https / localhost)
+        if (navigator.clipboard && window.isSecureContext) {
+          try { await navigator.clipboard.writeText(value); return true; } catch {}
+        }
+
+        // execCommand fallback
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = value;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.top = "-1000px";
+          ta.style.left = "-1000px";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, ta.value.length);
+          const ok = document.execCommand("copy");
+          ta.remove();
+          if (ok) return true;
+        } catch {}
+
+        // cuối cùng: prompt
+        window.prompt("Copy link này (Ctrl+C rồi Enter):", value);
+        return false;
+      }
+
+      function joinLink(channelId) {
+        return `${location.origin}/Chat/Join/${encodeURIComponent(String(channelId))}`;
+      }
+
+      async function createServerInvite(serverId) {
+        const res = await fetch(`/Invites/Create?serverId=${encodeURIComponent(String(serverId))}`, {
+          method: "POST",
+          headers: { "Accept": "application/json,text/plain,*/*" }
+        });
+        if (!res.ok) throw new Error("Invite create failed: " + res.status);
+
+        const raw = (await res.text()) || "";
+        let url = raw.trim();
+
+        // server có thể trả JSON {url:"..."}
+        try {
+          const j = JSON.parse(raw);
+          url = String(j?.url || j?.link || j?.inviteUrl || url).trim();
+        } catch {}
+
+        return url;
+      }
+
+      function clampMenuPos(menu, x, y) {
+        const r = menu.getBoundingClientRect();
+        let nx = x, ny = y;
+        if (nx + r.width > window.innerWidth) nx = window.innerWidth - r.width - 8;
+        if (ny + r.height > window.innerHeight) ny = window.innerHeight - r.height - 8;
+        if (nx < 8) nx = 8;
+        if (ny < 8) ny = 8;
+        return { x: nx, y: ny };
+      }
+
+      // bind “cứng” để tránh bị thằng khác stopPropagation ăn mất click
+          // bind “cứng” để tránh bị thằng khác stopPropagation ăn mất click
+    function bindHard(el, handler) {
+      if (!el) return;
+      if (el.dataset.boundHard === "1") return;
+      el.dataset.boundHard = "1";
+
+      const wrap = async (e) => {
+        // ✅ nếu click chạy sau pointerup -> bỏ qua để không chạy 2 lần
+        if (e.type === "click" && el.__cxSkipNextClick) {
+          el.__cxSkipNextClick = false;
+          return;
+        }
+        if (e.type === "pointerup") {
+          el.__cxSkipNextClick = true;
+        }
+
+        e?.preventDefault?.();
+        e?.stopPropagation?.();
+        e?.stopImmediatePropagation?.();
+
+        // ✅ khoá chống double fire cùng lúc
+        if (el.__cxBusy) return;
+        el.__cxBusy = true;
+
+        try {
+          await handler(e);
+        } finally {
+          // nhả khoá ngay tick sau
+          setTimeout(() => { el.__cxBusy = false; }, 0);
+        }
+      };
+
+      el.addEventListener("pointerup", wrap, true);
+      el.addEventListener("click", wrap, true);
+    }
+
+
+      onReady(() => {
+        const menu = document.getElementById("chanMenu");
+        if (!menu) return; // nếu trang này không có channel list thì thôi
+
+        const mnCopyInvite = document.getElementById("mnCopyInvite");
+        const mnCopyId = document.getElementById("mnCopyId");
+        const mnOpen = document.getElementById("mnOpen");
+
+        let ctx = null;
+
+        function hideMenu() {
+          menu.style.display = "none";
+          ctx = null;
+        }
+
+        // Chuột phải vào channel item
+        document.addEventListener("contextmenu", (e) => {
+          const item = e.target.closest(".chan-item");
+          if (!item) {
+            if (!e.target.closest("#chanMenu")) hideMenu();
+            return;
+          }
+          e.preventDefault();
+
+          ctx = {
+            channelId: Number(item.getAttribute("data-channel-id") || 0),
+            serverId: Number(item.getAttribute("data-server-id") || 0),
+            channelName: String(item.getAttribute("data-channel-name") || "")
+          };
+
+          menu.style.display = "block";
+          menu.style.left = "0px";
+          menu.style.top = "0px";
+
+          const pos = clampMenuPos(menu, e.clientX, e.clientY);
+          menu.style.left = pos.x + "px";
+          menu.style.top = pos.y + "px";
+        }, true);
+
+        // click ra ngoài đóng
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest("#chanMenu")) hideMenu();
+        }, true);
+        document.addEventListener("scroll", hideMenu, true);
+        window.addEventListener("resize", hideMenu);
+
+        // Copy invite link
+        bindHard(mnCopyInvite, async () => {
+          if (!ctx?.channelId) { showCxToast("⚠️ Không xác định channel"); hideMenu(); return; }
+          if (mnCopyInvite?.classList.contains("disabled")) { hideMenu(); return; }
+
+          let link = "";
+          // ưu tiên tạo invite theo serverId (nếu có)
+          if (ctx.serverId > 0) {
+            try { link = await createServerInvite(ctx.serverId); } catch {}
+          }
+          // fallback: join link theo channel
+          if (!link) link = joinLink(ctx.channelId);
+
+          const ok = await copyTextSmart(link);
+          showCxToast(ok ? "✅ Đã copy invite link" : "📋 Copy link bằng Ctrl+C");
+          hideMenu();
+        });
+
+        // Copy channel ID
+        bindHard(mnCopyId, async () => {
+          if (!ctx?.channelId) { showCxToast("⚠️ Không có ID"); hideMenu(); return; }
+          const ok = await copyTextSmart(String(ctx.channelId));
+          showCxToast(ok ? "✅ Đã copy channel ID" : "📋 Copy ID bằng Ctrl+C");
+          hideMenu();
+        });
+
+        // Go to channel
+        bindHard(mnOpen, async () => {
+          if (!ctx?.channelId) { hideMenu(); return; }
+          window.location.href = "/Chat/Join/" + encodeURIComponent(String(ctx.channelId));
+          hideMenu();
+        });
+      });
+    })();
+</script>

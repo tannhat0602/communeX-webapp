@@ -1,0 +1,44 @@
+﻿@* Views/Chat/Delete.cshtml *@
+
+@model CommuneX.Models.Chat.Room
+
+@{
+    ViewData["Title"] = "Xóa Phòng";
+}
+
+<h1>Xóa Phòng Chat</h1>
+
+<h3>Bạn có chắc chắn muốn xóa phòng chat "@Model.Name" không?</h3>
+<p class="text-danger">Tất cả tin nhắn trong phòng này cũng sẽ bị xóa!</p>
+<hr />
+
+<div>
+    <dl class="row">
+        <dt class="col-sm-2">
+            Tên phòng
+        </dt>
+        <dd class="col-sm-10">
+            @Html.DisplayFor(model => model.Name)
+        </dd>
+        <dt class="col-sm-2">
+            ID phòng
+        </dt>
+        <dd class="col-sm-10">
+            @Html.DisplayFor(model => model.Id)
+        </dd>
+        <dt class="col-sm-2">
+            Người tạo
+        </dt>
+        <dd class="col-sm-10">
+            @* Sử dụng toán tử null-conditional (?) để tránh lỗi nếu Owner bị null *@
+            @(Model.Owner?.Email ?? "Không rõ")
+        </dd>
+    </dl>
+
+    <form asp-action="Delete">
+        @* Trường ẩn (Hidden Field) để gửi ID phòng *@
+        <input type="hidden" asp-for="Id" />
+        <input type="submit" value="Xóa Phòng" class="btn btn-danger" />
+        <a asp-action="Index" class="btn btn-secondary">Hủy bỏ</a>
+    </form>
+</div>

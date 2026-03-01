@@ -1,0 +1,904 @@
+﻿@*
+    Discord-like layout:
+    - Sidebar: Servers (80px) + Channels (1fr) + User tray dính đáy
+    - Main: Nội dung
+*@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - CommuneX</title>
+
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/CommuneX.styles.css" asp-append-version="true" />
+
+    <style>
+        /* -------------------------------------- */
+        /* NEON CYBERPUNK THEME VARIABLES (DARK default) */
+        /* -------------------------------------- */
+        :root {
+            --color-bg-app: #080A15;
+            --color-bg-body: #10141D;
+            --color-bg-sidebar: #10141D;
+            --color-bg-servers: #080A15;
+            --color-bg-tray: #161A28;
+            --color-bg-tray-btn: #1A1F30;
+            --color-text-main: #E5F3FF;
+            --color-text-sub: #7A90B8;
+            --color-text-tray: #E5F3FF;
+            --color-line: #1F253C;
+            --color-primary: #00E6E6;
+            --color-secondary: #FF40FF;
+            --color-tray-border: #1F253C;
+            --color-tray-btn-hover: #232940;
+            --color-tray-active: #FF4081;
+            --glow-primary: 0 0 8px rgba(0, 230, 230, 0.6);
+            --glow-secondary: 0 0 6px rgba(255, 64, 255, 0.5);
+            --glow-text: 0 0 0.2px rgba(255, 255, 255, 0.7);
+        }
+
+        body.light-theme {
+            --color-bg-app: #F5F7FA;
+            --color-bg-body: #FFFFFF;
+            --color-bg-sidebar: #E8EBF2;
+            --color-bg-servers: #DCE0E7;
+            --color-bg-tray: #EFF2F7;
+            --color-bg-tray-btn: #E0E3E8;
+            --color-text-main: #1F253C;
+            --color-text-sub: #6A7B9B;
+            --color-text-tray: #1F253C;
+            --color-line: #CCCCCC;
+            --color-tray-border: #BBBBBB;
+            --color-tray-btn-hover: #D3D6DD;
+            --glow-primary: none;
+            --glow-secondary: none;
+            --glow-text: none;
+        }
+
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            margin: 0;
+            background: var(--color-bg-body);
+            color: var(--color-text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-shadow: var(--glow-text);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .app {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            height: 100vh;
+            flex: 1;
+        }
+
+        .app-auth {
+            grid-template-columns: 320px 1fr;
+        }
+
+        .app-public {
+            grid-template-columns: 1fr;
+        }
+
+            .app-public .sidebar {
+                display: none;
+            }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            background: var(--color-bg-sidebar);
+            border-right: 1px solid var(--color-line);
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.3);
+            height: 100vh;
+            min-width: 320px;
+        }
+
+        .sidebar-scroll {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 80px 1fr;
+            overflow: hidden;
+        }
+
+        .servers-col {
+            background: var(--color-bg-servers);
+            border-right: 1px solid var(--color-line);
+            height: 100%;
+            overflow: auto;
+        }
+
+        .channels-col {
+            background: var(--color-bg-sidebar);
+            height: 100%;
+            overflow: auto;
+        }
+
+        .sidebar-tray {
+            padding: 8px;
+            background: var(--color-bg-tray);
+            border-top: 1px solid var(--color-line);
+            flex-shrink: 0;
+        }
+
+        .dc-tray {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px;
+            gap: 8px;
+            background: var(--color-bg-tray-btn);
+            border: 1px solid var(--color-tray-border);
+            border-radius: 4px;
+            width: 100%;
+            box-sizing: border-box;
+            transition: all 0.2s;
+        }
+
+            .dc-tray:hover {
+                border-color: var(--color-primary);
+                box-shadow: var(--glow-primary);
+            }
+
+        .dc-tray__left {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            min-width: 0;
+        }
+
+        .dc-avatar {
+            position: relative;
+            width: 40px;
+            height: 40px;
+        }
+
+            .dc-avatar img, .dc-avatar__initial {
+                width: 100%;
+                height: 100%;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: var(--color-primary);
+                color: var(--color-bg-app);
+                font-weight: 700;
+                font-size: 16px;
+                text-shadow: none;
+            }
+
+        .dc-status {
+            border: 3px solid var(--color-bg-tray);
+            box-shadow: var(--glow-primary);
+        }
+
+        .dc-user__name {
+            color: var(--color-text-tray);
+            font-weight: 600;
+            font-size: 14px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 160px;
+        }
+
+        .dc-user__sub {
+            color: var(--color-text-sub);
+            font-size: 12px;
+            margin-top: 2px;
+        }
+
+        .dc-tray__actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .dc-btn {
+            background: var(--color-bg-tray-btn);
+            border: 1px solid var(--color-tray-border);
+            color: var(--color-text-tray);
+            border-radius: 4px;
+            transition: all 0.2s;
+            line-height: 1;
+            padding: 6px;
+        }
+
+            .dc-btn:hover {
+                background: var(--color-tray-btn-hover);
+                border-color: var(--color-primary);
+                color: var(--color-primary);
+                box-shadow: var(--glow-primary);
+            }
+
+            .dc-btn.is-active, .dc-btn.danger {
+                background: var(--color-tray-active);
+                border-color: var(--color-tray-active);
+                color: var(--color-text-main);
+                box-shadow: 0 0 5px var(--color-tray-active);
+            }
+
+        .main {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            flex: 1;
+            min-height: 0;
+            background: var(--color-bg-body);
+        }
+
+        header {
+            background: var(--color-bg-app);
+            border-bottom: 1px solid var(--color-line);
+            flex-shrink: 0;
+            padding: 10px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+            header .title {
+                color: var(--color-text-main);
+                font-size: 18px;
+                font-weight: 700;
+                text-shadow: var(--glow-primary);
+            }
+
+        main {
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            padding: 0;
+            background: var(--color-bg-body);
+        }
+
+        /* ===== Sidebar riêng cho trang /friends ===== */
+        .friends-sidebar-title {
+            color: var(--color-primary);
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            padding: 0 10px;
+            text-shadow: var(--glow-primary);
+        }
+
+        .friends-sidebar-search-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: calc(100% - 20px);
+            margin: 0 10px 10px;
+            padding: 8px 10px;
+            background: #161A28;
+            border: 1px solid var(--color-line);
+            color: var(--color-text-sub);
+            border-radius: 4px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+            .friends-sidebar-search-btn:hover {
+                border-color: var(--color-primary);
+                color: var(--color-primary);
+                box-shadow: var(--glow-primary);
+            }
+
+        .friends-sidebar-menu {
+            margin-top: 10px;
+            padding: 0 10px;
+        }
+
+        .friends-sidebar-item {
+            padding: 8px 10px;
+            margin-bottom: 4px;
+            border-radius: 4px;
+            color: var(--color-text-sub);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+            .friends-sidebar-item:hover {
+                background: #1A1F30;
+                color: var(--color-text-main);
+            }
+
+            .friends-sidebar-item.is-active {
+                background: var(--color-primary);
+                color: var(--color-bg-app);
+                font-weight: 600;
+                text-shadow: none;
+            }
+
+        .friends-sidebar {
+            padding: 16px 0 10px;
+        }
+
+        /* ============================================================
+                   ✅ QUICK SWITCHER CSS (đặt trong HEAD để luôn đúng)
+                   ============================================================ */
+        .cxqs {
+            position: fixed;
+            inset: 0;
+            z-index: 999999;
+            display: none;
+            align-items: flex-start;
+            justify-content: center;
+            padding-top: 72px;
+        }
+
+            .cxqs.is-open {
+                display: flex;
+            }
+
+        .cxqs__backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,.55);
+        }
+
+        .cxqs__panel {
+            position: relative;
+            width: min(720px, calc(100vw - 28px));
+            max-height: calc(100vh - 120px);
+            overflow: hidden;
+            background: var(--color-bg-app, #0b0e1c);
+            border: 1px solid var(--color-line, #1F253C);
+            border-radius: 14px;
+            box-shadow: 0 22px 70px rgba(0,0,0,.7);
+            padding: 14px;
+        }
+
+        .cxqs__top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .cxqs__title {
+            font-weight: 800;
+            color: var(--color-text-main, #E5F3FF);
+        }
+
+        .cxqs__x {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            border: 1px solid var(--color-line, #1F253C);
+            background: rgba(255,255,255,.04);
+            color: var(--color-text-main, #E5F3FF);
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+            .cxqs__x:hover {
+                border-color: var(--color-primary, #00E6E6);
+                box-shadow: 0 0 10px rgba(0,230,230,.15);
+            }
+
+        .cxqs__input {
+            width: 100%;
+            background: rgba(255,255,255,.04);
+            border: 1px solid var(--color-line, #1F253C);
+            color: var(--color-text-main, #E5F3FF);
+            border-radius: 12px;
+            padding: 12px 12px;
+            outline: none;
+        }
+
+            .cxqs__input:focus {
+                border-color: var(--color-primary, #00E6E6);
+                box-shadow: 0 0 12px rgba(0,230,230,.15);
+            }
+
+        .cxqs__section {
+            margin-top: 12px;
+            margin-bottom: 6px;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--color-text-sub, #7A90B8);
+            text-transform: uppercase;
+        }
+
+        .cxqs__list {
+            max-height: 360px;
+            overflow: auto;
+            border-radius: 12px;
+            padding: 4px;
+        }
+
+        .cxqs__item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 10px;
+            border-radius: 12px;
+            cursor: pointer;
+            color: var(--color-text-main, #E5F3FF);
+        }
+
+            .cxqs__item:hover,
+            .cxqs__item.is-active {
+                background: rgba(0,230,230,.10);
+            }
+
+        .cxqs__left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .cxqs__badge {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--color-primary, #00E6E6);
+            color: #080A15;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            flex: 0 0 auto;
+        }
+
+        .cxqs__name {
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 480px;
+        }
+
+        .cxqs__sub {
+            font-size: 12px;
+            color: var(--color-text-sub, #7A90B8);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 480px;
+        }
+
+        .cxqs__hint {
+            margin-top: 10px;
+            font-size: 12px;
+            color: var(--color-text-sub, #7A90B8);
+        }
+    </style>
+</head>
+
+<body>
+    @using Microsoft.AspNetCore.Identity
+    @using CommuneX.Data
+    @inject UserManager<ApplicationUser> UserManager
+    @inject SignInManager<ApplicationUser> SignInManager
+
+    @{
+        var isAuth = SignInManager.IsSignedIn(User);
+
+        var area = ViewContext.RouteData.Values["Area"]?.ToString();
+        var page = ViewContext.RouteData.Values["page"]?.ToString();
+        bool isAuthPage = string.Equals(area, "Identity", StringComparison.OrdinalIgnoreCase)
+        && (page?.StartsWith("/Account", StringComparison.OrdinalIgnoreCase) ?? false);
+
+        var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+        var actionName = ViewContext.RouteData.Values["action"]?.ToString();
+        bool isFriendsPage = string.Equals(controller, "Friends", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(actionName, "Index", StringComparison.OrdinalIgnoreCase);
+
+        string displayName = "Khách";
+        if (isAuth)
+        {
+            var me = await UserManager.GetUserAsync(User);
+            displayName = string.IsNullOrWhiteSpace(me?.DisplayName)
+            ? (me?.Email ?? "Người dùng")
+            : me!.DisplayName;
+        }
+    }
+
+    <script>
+        (function applySavedThemeToBody() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'light') {
+                document.body.classList.add('light-theme');
+            } else {
+                document.body.classList.remove('light-theme');
+            }
+        })();
+    </script>
+
+    @if (isAuthPage)
+    {
+        <main role="main">
+            @RenderBody()
+        </main>
+    }
+    else
+    {
+        <div class="app @(isAuth ? "app-auth" : "app-public")">
+            <div class="sidebar">
+                <div class="sidebar-scroll">
+                    <div class="servers-col">
+                        @await Component.InvokeAsync("Servers", new { currentServerId = (int?)ViewBag.CurrentServerId ?? 0 })
+                    </div>
+
+                    <div class="channels-col">
+                        @if (isFriendsPage)
+                        {
+                            <div class="friends-sidebar">
+                                <div class="friends-sidebar-title">BẠN BÈ</div>
+
+                                <button type="button"
+                                        class="friends-sidebar-search-btn"
+                                        data-open-quick-switcher="1">
+                                    <span class="icon">🔍</span>
+                                    <span class="text">Tìm kiếm hoặc bắt đầu cuộc trò chuyện</span>
+                                </button>
+
+                                <div class="friends-sidebar-menu">
+                                    <div class="friends-sidebar-item is-active" data-friends-tab="friendsTabAll">Tất cả bạn bè</div>
+                                    <div class="friends-sidebar-item" data-friends-tab="friendsTabOnline">Trực tuyến</div>
+                                    <div class="friends-sidebar-item" data-friends-tab="friendsTabPending">Đang chờ</div>
+                                    <div class="friends-sidebar-item" data-friends-tab="friendsTabAdd">Thêm bạn bè</div>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("Channels", new { serverId = (int?)ViewBag.CurrentServerId ?? 0, currentChannelId = (int?)ViewBag.CurrentRoomId ?? 0 })
+                        }
+                    </div>
+                </div>
+
+                @if (isAuth)
+                {
+                    <div class="sidebar-tray">
+                        @Html.Partial("_UserTray", new CommuneX.Models.UserTrayViewModel{
+                        UserName = displayName,
+                                AvatarUrl = null,
+                                Status = "online",
+                                IsMuted = false,
+                                IsDeafened = false
+                                })
+            </div>
+                        }
+        </div>
+
+        <div class="main">
+            <header>
+                <div class="title">@ViewData["Title"]</div>
+
+                <div class="d-flex align-items-center gap-2">
+                    @if (isAuth)
+                    {
+                        <partial name="_NotificationsBell" />
+                    }
+                    <div class="login-partial"><partial name="_LoginPartial" /></div>
+                </div>
+            </header>
+
+            <main role="main">
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+        }
+
+    <script>
+        (function () {
+            function loadRecents() {
+                try { return JSON.parse(localStorage.getItem('communex.recentChats') || '[]'); }
+                catch { return []; }
+            }
+            function saveRecents(list) {
+                try { localStorage.setItem('communex.recentChats', JSON.stringify(list)); }
+                catch { }
+            }
+
+            window.CommuneXRecents = {
+                record: function (item) {
+                    if (!item || !item.kind || !item.id || !item.url) return;
+                    const now = new Date().toISOString();
+                    let list = loadRecents().filter(x => !(x.kind === item.kind && String(x.id) === String(item.id)));
+                    list.unshift({
+                        kind: item.kind,
+                        id: String(item.id),
+                        name: item.name || '',
+                        sub: item.sub || '',
+                        url: item.url,
+                        lastAt: now
+                    });
+                    if (list.length > 40) list = list.slice(0, 40);
+                    saveRecents(list);
+                },
+                getAll: function () {
+                    return loadRecents().sort((a, b) => (b.lastAt || '').localeCompare(a.lastAt || ''));
+                }
+            };
+
+            // Ghi lại khi click kênh ở sidebar
+            document.addEventListener('click', function (ev) {
+                const a = ev.target.closest('.chan-item');
+                if (!a) return;
+
+                const id = a.getAttribute('data-channel-id');
+                        let name = a.getAttribute('data-channel-name') || a.textContent || '';
+        name = name.replace(/\s+/g, ' ').trim();
+
+        // bỏ icon và dấu #/-
+        name = name.replace(/^[#\-\s]+/, '').trim();
+        name = name.replace(/^[^\p{L}\p{N}]+/gu, '').trim(); // bỏ emoji/icon đầu dòng
+
+        // nếu vẫn rỗng thì fallback
+        if (!name) name = 'Kênh';
+
+                const type = a.getAttribute('data-channel-type') || 'text';
+                const href = a.getAttribute('href') || a.dataset.href || (a.tagName === 'A' ? a.href : null);
+                if (!href) return;
+
+                if (window.CommuneXRecents && window.CommuneXRecents.record) {
+                    window.CommuneXRecents.record({
+                        kind: type === 'voice' ? 'voice' : 'channel',
+                        id: id,
+                        name: name,
+                        sub: '# ' + name,
+                        url: href
+                    });
+                }
+            }, true);
+        })();
+    </script>
+
+    <script>
+        (function () {
+          function cleanText(s) {
+            return String(s || '')
+              .replace(/\s+/g, ' ')
+              .replace(/^[#🔊\-\s]+/g, '')
+              .trim();
+          }
+
+          document.addEventListener('click', function (ev) {
+            const a = ev.target.closest('.chan-item');
+            if (!a) return;
+
+            // id / type
+            const id = (a.getAttribute('data-channel-id') || '').trim();
+            const type = (a.getAttribute('data-channel-type') || 'text').trim(); // text|voice
+
+            // ✅ lấy tên kênh ưu tiên data-channel-name, sau đó .chan-name
+            let name = cleanText(a.getAttribute('data-channel-name'));
+            if (!name) {
+              const n = a.querySelector('.chan-name');
+              name = cleanText(n ? n.textContent : a.textContent);
+            }
+
+            // nếu vẫn rỗng, bỏ qua
+            if (!id || !name) return;
+
+            // ✅ href: tag helper vẫn có a.href
+            const href = a.getAttribute('href') || a.dataset.href || a.href;
+            if (!href) return;
+
+            // ✅ sub theo Discord
+            const sub = (type === 'voice' ? '🔊 ' : '# ') + name;
+
+            // record
+            if (window.CommuneXRecents && window.CommuneXRecents.record) {
+              window.CommuneXRecents.record({
+                kind: (type === 'voice' ? 'voice' : 'channel'),
+                id: id,
+                name: name,
+                sub: sub,
+                url: href
+              });
+            }
+          }, true);
+        })();
+    </script>
+
+
+    <script>
+        // Điều khiển tab Friends từ sidebar
+        (function () {
+            document.addEventListener('click', function (ev) {
+                const item = ev.target.closest('.friends-sidebar-item[data-friends-tab]');
+                if (!item) return;
+
+                const targetId = item.getAttribute('data-friends-tab');
+                if (!targetId) return;
+
+                document.querySelectorAll('.friends-sidebar-item').forEach(x => x.classList.remove('is-active'));
+                item.classList.add('is-active');
+
+                const btn = document.getElementById(targetId);
+                if (btn) btn.click();
+            }, true);
+
+            window.addEventListener('DOMContentLoaded', function () {
+                const defaultTabId = document.getElementById('friendsTabDefault')?.dataset.tabId;
+                if (defaultTabId) {
+                    const defaultItem = document.querySelector(`.friends-sidebar-item[data-friends-tab="${defaultTabId}"]`);
+                    if (defaultItem) {
+                        document.querySelectorAll('.friends-sidebar-item').forEach(x => x.classList.remove('is-active'));
+                        defaultItem.classList.add('is-active');
+                    }
+                }
+            });
+        })();
+    </script>
+
+    <!-- ✅ Quick Switcher HTML: ĐẶT TRƯỚC SCRIPT điều khiển để không bị null -->
+    <div id="cxQuickSwitcher" class="cxqs" aria-hidden="true">
+        <div class="cxqs__backdrop" data-cxqs-close="1"></div>
+
+        <div class="cxqs__panel" role="dialog" aria-modal="true" aria-label="Quick Switcher">
+            <div class="cxqs__top">
+                <div class="cxqs__title">Tìm kiếm hoặc bắt đầu cuộc trò chuyện</div>
+                <button type="button" class="cxqs__x" data-cxqs-close="1">×</button>
+            </div>
+
+            <input id="cxqsInput" class="cxqs__input"
+                   type="text"
+                   placeholder="Gõ để tìm kênh/DM gần đây…"
+                   autocomplete="off" />
+
+            <div class="cxqs__section">Gần đây</div>
+            <div id="cxqsList" class="cxqs__list"></div>
+
+            <div class="cxqs__hint">Enter để đi tới • Esc để đóng • ↑↓ để chọn</div>
+        </div>
+    </div>
+
+    <!-- Libs -->
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script src="~/lib/microsoft/signalr/dist/browser/signalr.min.js"></script>
+    <script src="~/js/notifications.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <!-- ✅ Quick Switcher script -->
+    <script>
+        (function () {
+            const root = document.getElementById('cxQuickSwitcher');
+            const input = document.getElementById('cxqsInput');
+            const list = document.getElementById('cxqsList');
+            if (!root || !input || !list) return;
+
+            let activeIndex = 0;
+            let currentItems = [];
+
+            function escapeHtml(s) {
+                return String(s ?? '').replace(/[&<>"']/g, m => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                }[m]));
+            }
+
+            function getRecents() {
+                try {
+                    if (window.CommuneXRecents && window.CommuneXRecents.getAll) return window.CommuneXRecents.getAll();
+                    return [];
+                } catch { return []; }
+            }
+
+            function render(items) {
+                currentItems = items || [];
+                activeIndex = 0;
+
+                if (!currentItems.length) {
+                    list.innerHTML = `<div style="padding:12px;color:var(--color-text-sub,#7A90B8);">Chưa có dữ liệu gần đây.</div>`;
+                    return;
+                }
+
+                list.innerHTML = currentItems.map((it, i) => {
+                    const name = it.name || 'Không tên';
+                    const sub = it.sub || it.url || '';
+                    const badge = (name.trim()[0] || '?').toUpperCase();
+                    return `
+                        <div class="cxqs__item ${i === 0 ? 'is-active' : ''}" data-i="${i}">
+                            <div class="cxqs__left">
+                                <div class="cxqs__badge">${escapeHtml(badge)}</div>
+                                <div style="min-width:0;">
+                                    <div class="cxqs__name">${escapeHtml(name)}</div>
+                                    <div class="cxqs__sub">${escapeHtml(sub)}</div>
+                                </div>
+                            </div>
+                            <div style="font-size:12px;color:var(--color-text-sub,#7A90B8);">${escapeHtml(it.kind || '')}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            function setActive(i) {
+                if (!currentItems.length) return;
+                activeIndex = Math.max(0, Math.min(i, currentItems.length - 1));
+                Array.from(list.querySelectorAll('.cxqs__item')).forEach(x => x.classList.remove('is-active'));
+                const el = list.querySelector(`.cxqs__item[data-i="${activeIndex}"]`);
+                if (el) el.classList.add('is-active');
+                if (el) el.scrollIntoView({ block: 'nearest' });
+            }
+
+            function open() {
+                root.classList.add('is-open');
+                root.setAttribute('aria-hidden', 'false');
+                input.value = '';
+                render(getRecents());
+                setTimeout(() => input.focus(), 0);
+            }
+
+            function close() {
+                root.classList.remove('is-open');
+                root.setAttribute('aria-hidden', 'true');
+            }
+
+            function goSelected() {
+                const it = currentItems[activeIndex];
+                if (!it || !it.url) return;
+                close();
+                window.location.href = it.url;
+            }
+
+            // MỞ khi bấm nút sidebar (Friends)
+            document.addEventListener('click', function (ev) {
+                const btn = ev.target.closest('[data-open-quick-switcher="1"]');
+                if (!btn) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                open();
+            }, true);
+
+            // Đóng khi bấm backdrop hoặc nút X
+            root.addEventListener('click', function (ev) {
+                const closeEl = ev.target.closest('[data-cxqs-close="1"]');
+                if (!closeEl) return;
+                ev.preventDefault();
+                close();
+            });
+
+            // Click item => đi tới
+            list.addEventListener('click', function (ev) {
+                const item = ev.target.closest('.cxqs__item');
+                if (!item) return;
+                const i = Number(item.getAttribute('data-i'));
+                if (!Number.isNaN(i)) setActive(i);
+                goSelected();
+            });
+
+            // Search lọc
+            input.addEventListener('input', function () {
+                const q = (input.value || '').trim().toLowerCase();
+                const all = getRecents();
+                if (!q) return render(all);
+
+                render(all.filter(it => {
+                    const hay = ((it.name || '') + ' ' + (it.sub || '') + ' ' + (it.kind || '')).toLowerCase();
+                    return hay.includes(q);
+                }));
+            });
+
+            // Keyboard
+            document.addEventListener('keydown', function (ev) {
+                if (!root.classList.contains('is-open')) return;
+
+                if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+                else if (ev.key === 'ArrowDown') { ev.preventDefault(); setActive(activeIndex + 1); }
+                else if (ev.key === 'ArrowUp') { ev.preventDefault(); setActive(activeIndex - 1); }
+                else if (ev.key === 'Enter') { ev.preventDefault(); goSelected(); }
+            });
+        })();
+    </script>
+
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

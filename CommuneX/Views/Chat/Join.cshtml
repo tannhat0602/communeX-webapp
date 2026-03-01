@@ -1,0 +1,169 @@
+﻿@model CommuneX.Models.Chat.Room
+@using System.Security.Claims
+@using CommuneX.Models.Chat
+
+@{
+    // Lấy thông tin người dùng đăng nhập
+    var meId = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value ??
+"";
+    var meName = User?.Identity?.Name ?? "";
+    var meEmail = User?.FindFirst(ClaimTypes.Email)?.Value ?? meName;
+    // Chuẩn hoá dữ liệu lịch sử chat
+    var history = (Model?.Messages ?? Enumerable.Empty<CommuneX.Models.Chat.Message>())
+    .OrderBy(m => m.Timestamp)
+    .Select(m =>
+    {
+        // LẤY DISPLAYNAME TỪ ApplicationUser
+        string displayName = null;
+
+        if (m.User != null)
+        {
+            // Lấy property DisplayName nếu có
+
+            var dnProp = m.User.GetType().GetProperty("DisplayName");
+            if (dnProp != null)
+            {
+                displayName = dnProp.GetValue(m.User) as string;
+            }
+        }
+
+        // Nếu chưa có DisplayName thì fallback
+        if (string.IsNullOrWhiteSpace(displayName))
+
+        {
+            if (!string.IsNullOrWhiteSpace(m.User?.UserName) &&
+                !(m.User?.UserName?.Contains('@') ?? false))
+            {
+                displayName = m.User!.UserName!;
+            }
+            else if (!string.IsNullOrWhiteSpace(m.User?.Email))
+
+            {
+                displayName = m.User!.Email!.Split('@')[0];
+            }
+            else
+            {
+                displayName = "Ẩn danh";
+            }
+        }
+
+        return new
+        {
+            id = m.Id,
+            authorId = m.UserId,
+
+            // GỬI RA JS
+            displayName = displayName,
+            userName = displayName,
+
+            userEmail = m.User?.Email ??
+            string.Empty,
+
+            avatarUrl = (m.User?.GetType().GetProperty("AvatarUrl") != null)
+                ?
+            (m.User?.GetType().GetProperty("AvatarUrl")?.GetValue(m.User) as string ?? string.Empty)
+                : string.Empty,
+
+            text = m.Content,
+            iso = m.Timestamp.ToString("o"),
+            updatedIso = m.UpdatedAt?.ToString("o"),
+            isDeleted = m.IsDeleted,
+
+            isPinned = m.IsPinned,
+
+
+            replyToId = m.ReplyToId,
+            replyToName = m.ReplyTo != null
+                ?
+            (m.ReplyTo.User?.UserName ?? m.ReplyTo.User?.Email ?? "Ẩn danh")
+                : null,
+            replyToText = m.ReplyTo?.Content
+        };
+    });
+
+
+
+
+    // Kiểm tra loại room
+    var isVoiceRoom = Model?.Type == ChannelType.Voice;
+    // ViewModel cho Chat Shell
+    var vm = new CommuneX.Models.Chat.ChatShellVm
+    {
+        Title = Model?.Name ??
+"Chat",
+        Mode = "room",
+        TargetId = Model?.Id ??
+0,
+
+        // Hub
+        HubUrl = "/chatHub",
+
+        // Lịch sử (JSON)
+        HistoryJson = System.Text.Json.JsonSerializer.Serialize(history),
+
+        // Thông tin tôi
+
+        MeId = meId,
+        MeName = meName,
+        MeEmail = meEmail,
+
+        // Voice chỉ bật cho kênh text
+        EnableVoice = !isVoiceRoom,
+
+
+        // Voice room
+        RoomType = isVoiceRoom ?
+"voice" : "text",
+        EnableVoiceCall = isVoiceRoom,
+        VoiceHubUrl = "/voiceHub"
+    };
+}
+
+
+<style>
+    .flash-highlight {
+        outline: 2px solid var(--color-primary);
+        box-shadow: 0 0 10px rgba(0,230,230,.5);
+        border-radius: 6px;
+    }
+</style>
+
+@await Html.PartialAsync("~/Views/Shared/Chat/_ChatShell.cshtml", vm)
+
+@section Scripts {
+
+    @await Html.PartialAsync("~/Views/Shared/Chat/_ChatShell.Scripts.cshtml", vm)
+    
+
+    <script>
+      (function(){
+        const mid = new URLSearchParams(location.search).get('mid');
+        if(!mid) return;
+
+        // đợi DOM render message xong
+        const tryFind = () => document.getElementById('msg-' + mid);
+        let el = tryFind();
+        if(!el){
+          let tries = 0;
+          const t = setInterval(() => {
+            el = tryFind();
+            tries++;
+            if(el || tries > 30){
+              clearInterval(t);
+              if(!el) return;
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              el.classList.add('flash-highlight');
+              setTimeout(()=> el.classList.remove('flash-highlight'), 1800);
+            }
+          }, 100);
+          return;
+        }
+
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('flash-highlight');
+        setTimeout(()=> el.classList.remove('flash-highlight'), 1800);
+      })();
+    </script>
+}
+
+}

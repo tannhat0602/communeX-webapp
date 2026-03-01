@@ -1,0 +1,800 @@
+﻿@using CommuneX.Models.Chat
+@model IEnumerable<Room>
+
+@{
+    var currentId = (int)(ViewBag.CurrentChannelId ?? 0);
+    var serverId = (int)(ViewBag.ServerId ?? 0);
+    var canInvite = (bool)(ViewBag.CanInvite ?? false);
+
+    var isAuth = User?.Identity?.IsAuthenticated ?? false;
+}
+
+@if (!isAuth)
+{
+    // Nếu chưa đăng nhập thì không hiện gì hoặc xử lý redirect ở controller
+}
+else
+{
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+
+    <style>
+        /* ========================================= */
+        /* CSS CŨ: LAYOUT, SEARCH, LIST KÊNH         */
+        /* ========================================= */
+        .channels-wrap {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .chan-search {
+            position: relative;
+            margin: 8px;
+        }
+
+            .chan-search input {
+                width: 100%;
+                padding: 6px 10px 6px 32px;
+                border-radius: 8px;
+                border: 1px solid #3a3d42;
+                background: #1e1f22;
+                color: #fff;
+                font-size: 14px;
+                outline: none;
+            }
+
+                .chan-search input:focus {
+                    border-color: #5865f2;
+                }
+
+        .search-icon {
+            position: absolute;
+            top: 50%;
+            left: 10px;
+            transform: translateY(-50%);
+            opacity: .7;
+            pointer-events: none;
+            font-size: 14px;
+        }
+
+        .chan-sec-title {
+            padding: 8px 10px;
+            font-size: 12px;
+            color: #9ca3af;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .chan-sec-title-row {
+            margin-top: 4px;
+            padding: 0 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chan-add-btn {
+            background: none;
+            border: none;
+            color: #c7c9cc;
+            cursor: pointer;
+            font-size: 16px;
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
+
+            .chan-add-btn:hover {
+                background: #3a3d42;
+                color: #fff;
+            }
+
+        .chan-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            margin: 2px 8px;
+            border-radius: 6px;
+            color: #c7c9cc;
+            cursor: pointer;
+            user-select: none;
+            text-decoration: none;
+            transition: transform 0.1s;
+        }
+
+            .chan-item:hover {
+                background: #3a3d42;
+            }
+
+            .chan-item.active {
+                background: #4f545c;
+                color: #fff;
+            }
+
+        .chan-icon {
+            width: 16px;
+            text-align: center;
+            opacity: .9;
+        }
+
+        .chan-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+
+        /* Popover menu (Chuột phải) */
+        .chan-menu {
+            position: fixed;
+            min-width: 180px;
+            background: #111214;
+            color: #e5e7eb;
+            border: 1px solid #2a2d31;
+            border-radius: 8px;
+            padding: 6px;
+            z-index: 9999;
+            box-shadow: 0 10px 25px rgba(0,0,0,.45);
+            display: none;
+        }
+
+            .chan-menu .mn-item {
+                padding: 8px 10px;
+                border-radius: 6px;
+                font-size: 14px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+                .chan-menu .mn-item:hover {
+                    background: #2b2d31;
+                }
+
+        .mn-item.disabled {
+            opacity: .4;
+            pointer-events: none;
+        }
+
+        .mn-sep {
+            height: 1px;
+            background: #26282c;
+            margin: 6px 0;
+        }
+
+        .mn-danger {
+            color: #ff6b6b;
+        }
+
+        /* Buttons */
+        .add-friend, .upgrade-server {
+            margin: 4px 8px 8px 8px;
+        }
+
+            .add-friend button, .upgrade-server button {
+                width: 100%;
+                padding: 6px 8px;
+                border-radius: 6px;
+                color: #fff;
+                font-size: 14px;
+                border: none;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+            }
+
+            .add-friend button {
+                background: #5865f2;
+            }
+
+                .add-friend button:hover {
+                    background: #4752c4;
+                }
+
+            .upgrade-server button {
+                background: #f97316;
+            }
+
+                .upgrade-server button:hover {
+                    background: #ea580c;
+                }
+
+        /* Search results */
+        #searchResults {
+            display: none;
+            position: absolute;
+            top: 38px;
+            left: 0;
+            right: 0;
+            background: #111214;
+            border: 1px solid #3a3d42;
+            border-radius: 6px;
+            max-height: 220px;
+            overflow: auto;
+            z-index: 999;
+        }
+
+            #searchResults .sr-item {
+                padding: 8px 10px;
+                cursor: pointer;
+                color: #e5e7eb;
+            }
+
+                #searchResults .sr-item:hover {
+                    background: #3a3d42;
+                }
+
+            #searchResults .sr-empty {
+                padding: 8px 10px;
+                color: #777;
+            }
+
+        /* Drag & Drop Styles */
+        .sortable-ghost {
+            background: #40444b;
+            opacity: 0.4;
+        }
+
+        .sortable-drag {
+            cursor: grabbing;
+            opacity: 1;
+            background: #36393f;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            transform: scale(1.02);
+        }
+
+        /* ========================================= */
+        /* CSS MỚI: MODAL TẠO KÊNH (DISCORD THEME)   */
+        /* ========================================= */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+            .modal-overlay.show {
+                display: flex;
+                opacity: 1;
+            }
+
+        .modal-box {
+            background: #313338;
+            width: 460px;
+            border-radius: 5px;
+            box-shadow: 0 0 0 1px rgba(32,34,37,.6), 0 2px 10px 0 rgba(0,0,0,.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform: scale(0.9);
+            transition: transform 0.2s ease;
+        }
+
+        .modal-overlay.show .modal-box {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 24px 16px 0 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+            .modal-header h3 {
+                margin: 0;
+                color: #f2f3f5;
+                font-size: 20px;
+                font-weight: 600;
+            }
+
+            .modal-header button {
+                background: none;
+                border: none;
+                color: #b9bbbe;
+                font-size: 24px;
+                cursor: pointer;
+            }
+
+        .modal-body {
+            padding: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .input-label {
+            display: block;
+            color: #b5bac1;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        /* Selector Loại Kênh */
+        .channel-type-select {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .type-option {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            background: #2b2d31;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.15s;
+            position: relative;
+        }
+
+            .type-option:hover {
+                background: #404249;
+            }
+
+            .type-option.selected {
+                background: #404249;
+            }
+
+            .type-option input {
+                display: none;
+            }
+
+        .type-icon {
+            font-size: 24px;
+            margin-right: 12px;
+            color: #80848e;
+        }
+
+        .type-option.selected .type-icon {
+            color: #e5e7eb;
+        }
+
+        .type-info {
+            flex: 1;
+        }
+
+        .type-name {
+            display: block;
+            color: #dbdee1;
+            font-weight: 500;
+            font-size: 16px;
+        }
+
+        .type-desc {
+            display: block;
+            color: #949ba4;
+            font-size: 12px;
+        }
+
+        .radio-circle {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #b5bac1;
+            border-radius: 50%;
+            margin-left: 10px;
+            position: relative;
+        }
+
+        .type-option.selected .radio-circle {
+            border-color: #5865f2;
+            background: #5865f2;
+        }
+
+            .type-option.selected .radio-circle::after {
+                content: '';
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 8px;
+                height: 8px;
+                background: #fff;
+                border-radius: 50%;
+            }
+
+        /* Input Tên Kênh */
+        .input-wrapper {
+            background: #1e1f22;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+        }
+
+        .input-prefix {
+            color: #b5bac1;
+            font-size: 18px;
+            margin-right: 4px;
+        }
+
+        .input-wrapper input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #dbdee1;
+            padding: 10px 0;
+            outline: none;
+            font-size: 15px;
+        }
+
+        .modal-footer {
+            background: #2b2d31;
+            padding: 16px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 16px;
+        }
+
+        .btn-cancel {
+            background: transparent;
+            color: #f2f3f5;
+            font-weight: 500;
+            border: none;
+            cursor: pointer;
+        }
+
+            .btn-cancel:hover {
+                text-decoration: underline;
+            }
+
+        .btn-submit {
+            background: #5865f2;
+            color: #fff;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 3px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+            .btn-submit:hover {
+                background: #4752c4;
+            }
+
+            .btn-submit:disabled {
+                opacity: 0.7;
+                cursor: not-allowed;
+            }
+
+    </style>
+
+    <div class="channels-wrap">
+        <div class="chan-search">
+            <span class="search-icon"></span>
+            <input id="channelSearch" type="text" placeholder="Tìm kênh hoặc nhập để nhảy..." autocomplete="off" />
+
+            
+            @if (canInvite && serverId > 0)
+            {
+                <div class="upgrade-server">
+                    <button type="button" onclick="openServerBilling(@serverId)">
+                        🚀 Nâng cấp server
+                    </button>
+                </div>
+            }
+            <div id="searchResults"></div>
+        </div>
+
+        <div class="chan-sec-title-row">
+            <span class="chan-sec-title" style="margin:0;">TEXT CHANNELS</span>
+            <button id="btnCreateText" class="chan-add-btn" title="Tạo kênh text">＋</button>
+        </div>
+
+        <div id="text-channels-list">
+            @foreach (var c in Model.Where(x => x.Type == ChannelType.Text).OrderBy(x => x.SortOrder))
+            {
+                var active = c.Id == currentId ? "active" : "";
+                <a asp-controller="Chat" asp-action="Join" asp-route-id="@c.Id"
+                   class="chan-item @active"
+                   data-channel-id="@c.Id" data-server-id="@serverId"
+                   data-channel-name="@c.Name" data-channel-type="text">
+                    <div class="chan-icon">#</div>
+                    <div class="chan-name">@c.Name</div>
+                </a>
+            }
+        </div>
+
+        <div class="chan-sec-title-row" style="margin-top:8px;">
+            <span class="chan-sec-title" style="margin:0;">VOICE CHANNELS</span>
+            <button id="btnCreateVoice" class="chan-add-btn" title="Tạo kênh thoại">＋</button>
+        </div>
+
+        <div id="voice-channels-list">
+            @foreach (var c in Model.Where(x => x.Type == ChannelType.Voice).OrderBy(x => x.SortOrder))
+            {
+                var active = c.Id == currentId ? "active" : "";
+                <a asp-controller="Chat" asp-action="Join" asp-route-id="@c.Id"
+                   class="chan-item @active"
+                   data-channel-id="@c.Id" data-server-id="@serverId"
+                   data-channel-name="@c.Name" data-channel-type="voice">
+                    <div class="chan-icon">🔊</div>
+                    <div class="chan-name">@c.Name</div>
+                </a>
+            }
+        </div>
+    </div>
+
+    <div id="chanMenu" class="chan-menu">
+        <div id="mnCopyInvite" class="mn-item @(canInvite ? "" : "disabled")">🔗 Copy invite link</div>
+        <div class="mn-sep"></div>
+        <div id="mnCopyId" class="mn-item">📋 Copy channel ID</div>
+        <div id="mnOpen" class="mn-item">➡️ Go to channel</div>
+        <div class="mn-sep"></div>
+        <div class="mn-item mn-danger disabled">🗑 Delete (coming soon)</div>
+    </div>
+
+    <div id="createChanModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="modalTitle">Tạo kênh</h3>
+                <button class="btn-close-modal">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="input-label">LOẠI KÊNH</label>
+                    <div class="channel-type-select">
+                        <label class="type-option" onclick="selectType('text')">
+                            <input type="radio" name="chanType" value="text" id="optText">
+                            <span class="type-icon">#</span>
+                            <div class="type-info">
+                                <span class="type-name">Text Channel</span>
+                                <span class="type-desc">Gửi tin nhắn, hình ảnh, GIF...</span>
+                            </div>
+                            <div class="radio-circle"></div>
+                        </label>
+
+                        <label class="type-option" onclick="selectType('voice')">
+                            <input type="radio" name="chanType" value="voice" id="optVoice">
+                            <span class="type-icon">🔊</span>
+                            <div class="type-info">
+                                <span class="type-name">Voice Channel</span>
+                                <span class="type-desc">Trò chuyện thoại, video, nghe nhạc...</span>
+                            </div>
+                            <div class="radio-circle"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="input-label">TÊN KÊNH</label>
+                    <div class="input-wrapper">
+                        <span id="inputPrefix" class="input-prefix">#</span>
+                        <input type="text" id="inpChanName" placeholder="new-channel" autocomplete="off" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel btn-close-modal">Hủy</button>
+                <button id="btnSubmitCreate" class="btn-submit">Tạo kênh</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            // ===== Elements Definition =====
+            const searchInput = document.getElementById('channelSearch');
+            const resultsBox = document.getElementById('searchResults');
+            const btnAddFriend = document.getElementById('btnAddFriend');
+            const btnCreateText = document.getElementById('btnCreateText');
+            const btnCreateVo = document.getElementById('btnCreateVoice');
+            const menu = document.getElementById('chanMenu');
+            let ctx = null;
+
+            // ===== Cấu hình KÉO THẢ (SortableJS) =====
+            const sortableConfig = {
+                animation: 150,
+                ghostClass: 'sortable-ghost',
+                dragClass: 'sortable-drag',
+                delay: 0,
+                onEnd: async function (evt) {
+                    const type = evt.to.id === 'text-channels-list' ? 'text' : 'voice';
+                    const orderedIds = Array.from(evt.to.querySelectorAll('.chan-item'))
+                        .map(el => parseInt(el.getAttribute('data-channel-id')));
+
+                    try {
+                        const res = await fetch('/Chat/ReorderChannels', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ serverId: @serverId, channelIds: orderedIds })
+                        });
+                    } catch (err) { console.error(err); }
+                }
+            };
+
+            const textList = document.getElementById('text-channels-list');
+            const voiceList = document.getElementById('voice-channels-list');
+            if (textList) new Sortable(textList, { ...sortableConfig, group: 'text' });
+            if (voiceList) new Sortable(voiceList, { ...sortableConfig, group: 'voice' });
+
+            // ===== Search dropdown logic =====
+            const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            function hideResults() { resultsBox.style.display = 'none'; resultsBox.innerHTML = ''; }
+
+            searchInput.addEventListener('input', () => {
+                const kw = (searchInput.value || '').trim().toLowerCase();
+                if (!kw) { hideResults(); return; }
+
+                const chans = Array.from(document.querySelectorAll('.chan-item'));
+                const matched = chans.filter(c => (c.getAttribute('data-channel-name') || '').toLowerCase().includes(kw));
+
+                if (matched.length === 0) {
+                    resultsBox.innerHTML = '<div class="sr-empty">Không tìm thấy kênh nào</div>';
+                    resultsBox.style.display = 'block';
+                    return;
+                }
+                const html = matched.slice(0, 50).map(c => {
+                    const id = c.getAttribute('data-channel-id');
+                    const name = c.getAttribute('data-channel-name') || '';
+                    return `<div class="sr-item" data-id="${esc(id)}">${esc(name)}</div>`;
+                }).join('');
+                resultsBox.innerHTML = html;
+                resultsBox.style.display = 'block';
+            });
+
+            resultsBox.addEventListener('click', e => {
+                const item = e.target.closest('.sr-item');
+                if (item) {
+                    window.location.href = '/Chat/Join/' + encodeURIComponent(item.getAttribute('data-id'));
+                    hideResults();
+                }
+            });
+
+            document.addEventListener('click', e => { if (!e.target.closest('.chan-search')) hideResults(); });
+
+            // ===== Context menu logic =====
+            function hideMenu() { menu.style.display = 'none'; ctx = null; }
+            document.addEventListener('contextmenu', e => {
+                const item = e.target.closest('.chan-item');
+                if (!item) { if (!e.target.closest('#chanMenu')) hideMenu(); return; }
+                e.preventDefault();
+                ctx = {
+                    channelId: parseInt(item.getAttribute('data-channel-id')),
+                    serverId: parseInt(item.getAttribute('data-server-id')),
+                };
+                menu.style.left = e.clientX + 'px';
+                menu.style.top = e.clientY + 'px';
+                menu.style.display = 'block';
+            });
+            document.addEventListener('click', e => { if (!e.target.closest('#chanMenu')) hideMenu(); });
+            document.addEventListener('scroll', hideMenu, true);
+
+            document.getElementById('mnCopyInvite').addEventListener('click', async () => {
+                if (!ctx || @canInvite.ToString().ToLower() !== "true") return;
+                try {
+                    const res = await fetch('/Invites/Create?serverId=' + ctx.serverId, { method: 'POST' });
+                    if(res.ok) {
+                        const txt = await res.text();
+                        let d; try{ d=JSON.parse(txt) }catch{ d={url:txt} };
+                        await navigator.clipboard.writeText(d.url);
+                        alert('Đã copy: ' + d.url);
+                    }
+                } catch(e) { alert(e); } finally { hideMenu(); }
+            });
+
+            document.getElementById('mnCopyId').addEventListener('click', async () => {
+                if (ctx) try { await navigator.clipboard.writeText(String(ctx.channelId)); } catch {}
+                hideMenu();
+            });
+            document.getElementById('mnOpen').addEventListener('click', () => {
+                if (ctx) window.location.href = '/Chat/Join/' + ctx.channelId;
+                hideMenu();
+            });
+
+            // ===== Add friend button =====
+            btnAddFriend.addEventListener('click', () => {
+                const q = (searchInput.value || '').trim();
+                window.location.href = '/friends/add' + (q ? ('?q=' + encodeURIComponent(q)) : '');
+            });
+
+            // ============================================
+            // ===== NEW MODAL LOGIC FOR CREATE CHANNEL ===
+            // ============================================
+            const modal = document.getElementById('createChanModal');
+            const inpName = document.getElementById('inpChanName');
+            const inpPrefix = document.getElementById('inputPrefix');
+            const btnSubmit = document.getElementById('btnSubmitCreate');
+            const closeBtns = document.querySelectorAll('.btn-close-modal');
+            let selectedType = 'text';
+
+            // Hàm mở Modal
+            window.openCreateModal = function(type) {
+                selectedType = type || 'text';
+                inpName.value = ''; // Reset input
+                window.selectType(selectedType); // UI update
+                modal.classList.add('show');
+                setTimeout(() => inpName.focus(), 100);
+            }
+
+            // Hàm đóng Modal
+            function closeModal() {
+                modal.classList.remove('show');
+            }
+            closeBtns.forEach(btn => btn.addEventListener('click', closeModal));
+
+            // Hàm chọn loại kênh (gọi từ onclick html)
+            window.selectType = function(type) {
+                selectedType = type;
+                // Update UI Radio
+                document.querySelectorAll('.type-option').forEach(el => el.classList.remove('selected'));
+                const opt = document.getElementById(type === 'text' ? 'optText' : 'optVoice');
+                if(opt) {
+                    opt.checked = true;
+                    opt.closest('.type-option').classList.add('selected');
+                }
+                // Update prefix
+                inpPrefix.innerText = type === 'text' ? '#' : '🔊';
+                // Trigger input format check
+                inpName.dispatchEvent(new Event('input'));
+            }
+
+            // Auto format: Text channel thì viết thường, gạch ngang
+            inpName.addEventListener('input', () => {
+                if (selectedType === 'text') {
+                    inpName.value = inpName.value.toLowerCase().replace(/\s+/g, '-');
+                }
+            });
+
+            // Submit tạo kênh
+            btnSubmit.addEventListener('click', async () => {
+                const name = inpName.value.trim();
+                if (!name) { alert("Vui lòng nhập tên kênh!"); inpName.focus(); return; }
+
+                try {
+                    btnSubmit.disabled = true;
+                    btnSubmit.innerText = "Đang tạo...";
+
+                    const res = await fetch('/Chat/CreateChannel', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ serverId: @serverId, name: name, type: selectedType })
+                    });
+
+                    const text = await res.text();
+                    if (!res.ok) {
+                        alert('Lỗi: ' + text);
+                        btnSubmit.disabled = false;
+                        btnSubmit.innerText = "Tạo kênh";
+                        return;
+                    }
+
+                    let data; try { data = JSON.parse(text); } catch { data = null; }
+                    if (data && data.id) {
+                        window.location.href = '/Chat/Join/' + encodeURIComponent(String(data.id));
+                    } else {
+                        location.reload();
+                    }
+                } catch (err) {
+                    alert('Lỗi mạng: ' + err);
+                    btnSubmit.disabled = false;
+                    btnSubmit.innerText = "Tạo kênh";
+                }
+            });
+
+            // Gán sự kiện cho 2 nút cộng (+)
+            if(btnCreateText) btnCreateText.addEventListener('click', () => openCreateModal('text'));
+            if(btnCreateVo) btnCreateVo.addEventListener('click', () => openCreateModal('voice'));
+
+        })();
+
+        function openServerBilling(serverId) {
+            if (serverId) window.location.href = '/servers/' + encodeURIComponent(String(serverId)) + '/billing';
+        }
+    </script>
+}

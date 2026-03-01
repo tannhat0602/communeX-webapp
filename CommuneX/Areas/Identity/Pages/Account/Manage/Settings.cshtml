@@ -1,0 +1,555 @@
+﻿@page
+@model CommuneX.Areas.Identity.Pages.Account.Manage.SettingsModel
+@{
+    ViewData["Title"] = "Cài đặt Người dùng";
+}
+
+@* Thêm một cú pháp Razor đơn giản để reset trình biên dịch *@
+@using System.Text
+
+<style>
+    /* -------------------------------------- */
+    /* NEON CYBERPUNK SETTINGS THEME (DARK default) */
+    /* -------------------------------------- */
+    :root {
+        /* Màu nền */
+        --color-bg-body: #10141D; /* Nền chính */
+        --color-bg-sidebar: #080A15; /* Nền sidebar: Deep Space Black */
+        --color-bg-menu-header: #080A15;
+        --color-bg-menu-active: #1F253C; /* Nền menu active */
+        --color-bg-input: #161A28; /* Nền input */
+        --color-bg-hover: #1A1F30; /* Nền hover */
+        /* Màu chữ/Icon */
+        --color-text-main: #E5F3FF; /* Text chính: Trắng sáng neon */
+        --color-text-sub: #7A90B8; /* Text phụ: Xanh xám lạnh */
+        --color-text-input: #fff;
+        --color-text-danger: #FF40FF; /* Màu nguy hiểm: Magenta Neon */
+        /* Màu đường viền & Nhấn mạnh */
+        --color-border: #1F253C; /* Đường viền: Xanh đậm sắc nét */
+        --color-primary: #00E6E6; /* Màu nhấn: Electric Cyan Neon */
+        --color-secondary: #FF40FF; /* Màu thứ cấp: Electric Magenta */
+        /* Hiệu ứng Glow */
+        --glow-primary: 0 0 5px rgba(0, 230, 230, 0.4);
+        --glow-secondary: 0 0 5px rgba(255, 64, 255, 0.4);
+    }
+
+    /* -------------------------------------- */
+    /* LIGHT THEME RULES */
+    /* -------------------------------------- */
+    body.light-theme {
+        /* Màu nền */
+        --color-bg-body: #F5F7FA;
+        --color-bg-sidebar: #E8EBF2;
+        --color-bg-menu-header: #E8EBF2;
+        --color-bg-menu-active: #DCE0E7;
+        --color-bg-input: #FFFFFF;
+        --color-bg-hover: #E0E3E8;
+        /* Màu chữ/Icon (Đảo ngược) */
+        --color-text-main: #1F253C;
+        --color-text-sub: #6A7B9B;
+        --color-text-input: #1F253C;
+        --color-text-danger: #D83C3E;
+        /* Màu đường viền */
+        --color-border: #CCCCCC;
+        /* Tắt hiệu ứng Glow */
+        --glow-primary: none;
+        --glow-secondary: none;
+    }
+
+    /* -------------------------------------- */
+    /* CSS RIENG CHO TRANG SETTINGS (SỬ DỤNG BIẾN) */
+    /* -------------------------------------- */
+    .settings-page {
+        display: flex;
+        min-height: calc(100vh - 48px); /* Giữ nguyên chiều cao tính toán */
+        background: var(--color-bg-body);
+        color: var(--color-text-main);
+        position: relative;
+    }
+
+    /* CSS cho nút Đóng (X) */
+    .close-btn {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        width: 32px; /* Lớn hơn một chút */
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        border-radius: 50%;
+        transition: all .2s;
+        z-index: 100;
+        color: var(--color-text-sub);
+        border: 1px solid transparent;
+    }
+
+        .close-btn:hover {
+            background: var(--color-bg-hover);
+            color: var(--color-primary);
+            border-color: var(--color-primary);
+            box-shadow: var(--glow-primary);
+        }
+
+        .close-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+    /* KHU VUC MENU DIEU HUONG BEN TRAI */
+    .settings-sidebar {
+        width: 220px;
+        background: var(--color-bg-sidebar);
+        padding: 60px 10px 20px 20px;
+        flex-shrink: 0;
+        overflow-y: auto;
+        box-shadow: 2px 0 5px rgba(0, 0, 0, 0.4);
+    }
+
+    .settings-menu-group {
+        margin-bottom: 25px;
+    }
+
+    .menu-header {
+        color: var(--color-text-sub);
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        margin-bottom: 8px;
+        padding-left: 10px;
+        letter-spacing: 0.05em;
+    }
+
+    .menu-item {
+        padding: 8px 10px; /* Tăng padding */
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 15px;
+        transition: all .2s;
+        border: 1px solid transparent;
+    }
+
+        .menu-item:hover {
+            background: var(--color-bg-hover);
+            color: var(--color-text-main);
+        }
+
+        .menu-item.active {
+            background: var(--color-bg-menu-active);
+            color: var(--color-primary); /* Màu nhấn Cyan */
+            font-weight: 600;
+            border-color: var(--color-primary);
+            box-shadow: 0 0 3px rgba(0, 230, 230, 0.5);
+        }
+
+            .menu-item.active:hover {
+                background: var(--color-bg-menu-active); /* Giữ màu nền khi active và hover */
+                color: var(--color-primary);
+            }
+
+
+        .menu-item.danger {
+            color: var(--color-text-danger); /* Magenta Neon */
+            font-weight: 700;
+            margin-top: 10px;
+        }
+
+            .menu-item.danger:hover {
+                background: rgba(255, 64, 255, 0.1);
+                color: var(--color-text-danger);
+            }
+
+    /* KHU VUC NOI DUNG CHINH BEN PHAI */
+    .settings-content {
+        flex-grow: 1;
+        padding: 60px 40px;
+        overflow-y: auto;
+        border-left: 1px solid var(--color-border);
+        position: relative;
+    }
+
+    .content-header {
+        font-size: 28px; /* Lớn hơn */
+        font-weight: 800;
+        color: var(--color-primary);
+        margin-bottom: 30px;
+        text-shadow: var(--glow-primary);
+    }
+
+    /* Đã tách riêng CSS cho thẻ wrapper chính */
+    .content-wrapper {
+        display: none;
+    }
+
+        .content-wrapper.active {
+            display: block;
+        }
+
+    .content-section {
+        margin-bottom: 40px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+        .content-section:last-child {
+            border-bottom: none;
+        }
+
+        .content-section h2 {
+            font-size: 20px;
+            color: var(--color-text-main);
+            margin-bottom: 15px;
+            border-left: 3px solid var(--color-primary);
+            padding-left: 10px;
+            font-weight: 600;
+        }
+
+    .setting-option {
+        margin-bottom: 15px;
+    }
+
+    /* Tinh chinh input */
+    .form-control-setting {
+        background: var(--color-bg-input);
+        border: 1px solid var(--color-border);
+        border-radius: 4px; /* Góc vuông/sắc nét */
+        color: var(--color-text-input);
+        padding: 10px 12px; /* Tăng padding */
+        width: 100%;
+        max-width: 350px;
+        outline: none;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+        .form-control-setting:focus {
+            border-color: var(--color-secondary);
+            box-shadow: 0 0 5px rgba(255, 64, 255, 0.5);
+        }
+
+    /* Style cho các nút chính */
+    .btn-primary {
+        background: var(--color-primary);
+        border: none;
+        padding: 10px 20px;
+        border-radius: 4px;
+        color: #080A15; /* Màu chữ tối */
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        box-shadow: 0 0 5px rgba(0, 230, 230, 0.5);
+    }
+
+        .btn-primary:hover {
+            background: #00FFFF;
+            box-shadow: 0 0 8px #00FFFF;
+            transform: translateY(-1px);
+        }
+
+    /* Style cho theme selector */
+    #theme-selector .theme-option {
+        width: 35px !important;
+        height: 35px !important;
+        border: 3px solid transparent !important;
+    }
+
+        #theme-selector .theme-option[data-theme="dark"] {
+            background: #080A15 !important;
+        }
+
+        #theme-selector .theme-option[data-theme="light"] {
+            background: #FFFFFF !important;
+        }
+
+        #theme-selector .theme-option[data-theme="dark"].active {
+            border-color: var(--color-primary) !important;
+            box-shadow: var(--glow-primary);
+        }
+
+        #theme-selector .theme-option[data-theme="light"].active {
+            border-color: var(--color-primary) !important;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+        }
+</style>
+
+<div class="settings-page">
+
+    <a class="close-btn" href="/Friends" title="Đóng cài đặt">
+        <svg viewBox="0 0 24 24">
+            <path d="M18.3 5.71a.996.996 0 0 0-1.41 0L12 10.59 7.11 5.7A.996.996 0 1 0 5.7 7.11L10.59 12 5.7 16.89a.996.996 0 1 0 1.41 1.41L12 13.41l4.89 4.89a.996.996 0 1 0 1.41-1.41L13.41 12l4.89-4.89c.38-.38.38-1.02 0-1.4z" />
+        </svg>
+    </a>
+
+    <div class="settings-sidebar">
+        <div class="settings-menu-group">
+
+            <div class="menu-header">Cài Đặt Người Dùng</div>
+            <div class="menu-item active" data-content="profile">Hồ Sơ Của Tôi</div>
+            <div class="menu-item" data-content="privacy">Quyền Riêng Tư</div>
+            <div class="menu-item" data-content="devices">Thiết Bị Kết Nối</div>
+            <div class="menu-item" data-content="password">Đổi Mật Khẩu</div>
+        </div>
+
+        <div class="settings-menu-group">
+
+            <div class="menu-header">Cài Đặt Ứng Dụng</div>
+            <div class="menu-item" data-content="display">Hiển Thị</div>
+            <div class="menu-item" data-content="language">Ngôn Ngữ</div>
+            <div class="menu-item" data-content="notifications">Thông Báo</div>
+        </div>
+
+        <div class="settings-menu-group">
+            <div class="menu-item danger" data-content="logout">Đăng Xuất</div>
+        </div>
+    </div>
+
+
+    <div class="settings-content">
+
+        <div class="content-wrapper active" id="content-profile">
+            <div class="content-header">Hồ Sơ Của Tôi</div>
+
+            <div class="content-section">
+                <h2>Ảnh Đại Diện & Tên</h2>
+                <div class="setting-option">
+                    <label>
+                        Tên
+                        hiển thị
+                    </label>
+                    <input type="text" class="form-control-setting" value="@Model.DisplayName" />
+                </div>
+                <div class="setting-option">
+                    <label>Email</label>
+                    <input type="text"
+                           class="form-control-setting" value="@Model.Email" disabled />
+                </div>
+            </div>
+
+            <div class="content-section" style="border-bottom: none;">
+                <button class="btn btn-primary">Lưu Thay Đổi</button>
+            </div>
+        </div>
+
+        <div class="content-wrapper" id="content-password">
+            <div class="content-header">Đổi Mật Khẩu</div>
+
+            <div class="content-section">
+                <h2>Cập Nhật Mật Khẩu</h2>
+
+                <div class="setting-option">
+                    <label>Mật khẩu hiện tại</label>
+                    <input type="password" class="form-control-setting" />
+                </div>
+                <div class="setting-option">
+
+                    <label>Mật khẩu mới</label>
+                    <input type="password" class="form-control-setting" />
+                </div>
+                <div class="setting-option">
+                    <label>Xác nhận mật khẩu mới</label>
+
+                    <input type="password" class="form-control-setting" />
+                </div>
+            </div>
+
+            <div class="content-section" style="border-bottom: none;">
+                <button class="btn btn-primary">Cập Nhật</button>
+            </div>
+        </div>
+
+        <div class="content-wrapper" id="content-privacy">
+            <div class="content-header">Quyền Riêng Tư</div>
+            <p style="color:var(--color-text-sub);
+                max-width: 600px;">
+                Quản lý các thiết lập về quyền riêng tư. Ví dụ: Ai có thể gửi tin nhắn riêng cho bạn, bật/tắt theo dõi hoạt động, v.v.
+            </p>
+        </div>
+
+        <div class="content-wrapper" id="content-display">
+            <div class="content-header">Hiển Thị</div>
+            <div class="content-section">
+
+                <h2>Chủ đề</h2>
+                <div class="setting-option">
+                    <label>Chọn chủ đề ứng dụng</label>
+                    <div id="theme-selector" style="display: flex;
+                        gap: 10px; margin-top: 5px;">
+                        <span class="theme-option" data-theme="dark" style="display: inline-block;
+                            width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent;
+                            cursor: pointer;" title="Tối"></span>
+                        <span class="theme-option" data-theme="light" style="display: inline-block;
+                            width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent;
+                            cursor: pointer;" title="Sáng"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="content-wrapper" id="content-language">
+            <div class="content-header">Ngôn Ngữ</div>
+
+            <form id="languageForm" method="post" asp-page-handler="SetLanguage">
+
+                <div class="content-section">
+                    <h2>Thiết Lập Ngôn Ngữ</h2>
+                    <div class="setting-option">
+                        <label>Chọn Ngôn Ngữ Hiển Thị</label>
+
+                        <select name="culture" id="cultureSelect" class="form-control-setting" onchange="this.form.submit()">
+                            <option value="vi" selected="@(Model.Culture == "vi")">Tiếng Việt</option>
+                            <option value="en" selected="@(Model.Culture == "en")">English</option>
+
+                        </select>
+                        @* ĐÃ SỬA LỖI CÚ PHÁP PathAndQuery VÀ THÊM THAM SỐ TAB *@
+                        <input type="hidden" name="returnUrl" value="@ViewContext.HttpContext.Request.Path@ViewContext.HttpContext.Request.QueryString" />
+                    </div>
+
+                </div>
+
+                @* Nút Submit, nhưng chúng ta sẽ dùng JavaScript để submit khi thay đổi *@
+                <noscript>
+                    <div class="content-section" style="border-bottom: none;">
+                        <button type="submit" class="btn btn-primary">Lưu Ngôn Ngữ</button>
+                    </div>
+                </noscript>
+            </form>
+        </div>
+
+        <div class="content-wrapper" id="content-devices">
+            <div class="content-header">Thiết Bị Kết Nối</div>
+
+            <p style="color:var(--color-text-sub); max-width: 600px;">
+                Hiển thị danh sách các thiết bị đang đăng nhập và quản lý quyền truy cập.
+            </p>
+        </div>
+
+        <div class="content-wrapper" id="content-notifications">
+            <div class="content-header">Thông Báo</div>
+            <p style="color:var(--color-text-sub);
+                max-width: 600px;">
+                Quản lý cài đặt thông báo cho ứng dụng.
+            </p>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // --- LOGIC THEME (Chức năng nền sáng/tối) ---
+        function applyTheme(theme) {
+            const body = document.body;
+
+            if (theme === 'light') {
+                body.classList.add('light-theme');
+                localStorage.setItem('theme', 'light');
+            } else {
+                body.classList.remove('light-theme');
+                localStorage.setItem('theme', 'dark');
+
+            }
+
+            // Cập nhật trạng thái viền xanh cho nút theme trong settings
+            document.querySelectorAll('#theme-selector .theme-option').forEach(option => {
+                option.classList.remove('active');
+            });
+            const activeOption = document.querySelector(`#theme-selector .theme-option[data-theme="${theme}"]`);
+
+            if (activeOption) {
+                activeOption.classList.add('active');
+            }
+        }
+
+        // --- HÀM ẨN/HIỆN NỘI DUNG (Giữ nguyên) ---
+        function showTab(targetId) {
+            const contentSections = document.querySelectorAll('.settings-content .content-wrapper');
+            const menuItems = document.querySelectorAll('.settings-sidebar .menu-item');
+
+            contentSections.forEach(section => {
+                section.style.display = 'none';
+                section.classList.remove('active');
+            });
+            menuItems.forEach(i => i.classList.remove('active'));
+
+            const targetSection = document.getElementById(`content-${targetId}`);
+            if (targetSection) {
+                targetSection.style.display = 'block';
+                targetSection.classList.add('active');
+            }
+
+            const targetMenuItem = document.querySelector(`.settings-sidebar .menu-item[data-content="${targetId}"]`);
+            if (targetMenuItem) {
+                targetMenuItem.classList.add('active');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+                    // --- 1. BIẾN VÀ HÀM XỬ LÝ REPLY ---
+        let currentReplyId = null;
+
+        // Hàm tắt chế độ trả lời
+        function cancelReply() {
+            currentReplyId = null;
+
+            document.getElementById('replyBar').style.display = 'none';
+        }
+
+        // Gắn sự kiện cho nút X trên thanh reply
+        const closeReplyBtn = document.getElementById('closeReplyBtn');
+        if(closeReplyBtn) closeReplyBtn.addEventListener('click', cancelReply);
+            const menuItems = document.querySelectorAll('.settings-sidebar .menu-item');
+
+            // 1. ÁP DỤNG THEME KHI WEB LOAD
+
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            applyTheme(savedTheme);
+
+            // 2. XỬ LÝ TRẠNG THÁI TAB BAN ĐẦU
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const activeTabFromUrl = urlParams.get('tab');
+            const defaultTab = 'profile';
+            if (activeTabFromUrl) {
+                showTab(activeTabFromUrl);
+            } else {
+                showTab(defaultTab);
+            }
+
+            // 3. XỬ LÝ CLICK CHUYỂN TAB
+            menuItems.forEach(item => {
+                item.addEventListener('click', function() {
+                    const targetId = this.getAttribute('data-content');
+
+                    if (targetId === 'logout') {
+
+                        window.location.href = '/Identity/Account/Logout';
+                        return;
+                    }
+
+                    // Ghi trạng thái tab vào URL (dùng pushState)
+
+                    const newUrl = new URL(window.location.href);
+                    newUrl.searchParams.set('tab', targetId);
+                    window.history.pushState({ tab: targetId }, '', newUrl.toString());
+
+                    showTab(targetId);
+
+                });
+            });
+            // 4. XỬ LÝ CLICK ĐỔI THEME
+            document.getElementById('theme-selector').addEventListener('click', function(event) {
+                const themeOption = event.target.closest('.theme-option');
+                if (themeOption) {
+                    const newTheme = themeOption.getAttribute('data-theme');
+
+                    applyTheme(newTheme);
+                }
+            });
+            // 5. Xử lý PopState
+            window.addEventListener('popstate', (event) => {
+                const tabFromPop = new URLSearchParams(window.location.search).get('tab');
+                showTab(tabFromPop || defaultTab);
+            });
+        });
+    </script>
+}

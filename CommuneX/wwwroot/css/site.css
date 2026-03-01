@@ -1,0 +1,294 @@
+﻿html {
+    font-size: 14px;
+}
+
+@media (min-width: 768px) {
+    html {
+        font-size: 16px;
+    }
+}
+
+/* Layout mới: trang full height, không chừa chỗ cho footer cũ */
+html,
+body {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+}
+
+
+:root {
+    --tray-bg: #232428;
+    --tray-text: #dbdee1;
+    --tray-sub: #9ca3af;
+    --tray-btn: #2b2d31;
+    --tray-btn-hover: #3a3d42;
+    --tray-active: #d83c3e;
+    --tray-border: #1f2024;
+}
+
+.dc-tray {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px;
+    gap: 8px;
+    background: var(--tray-bg);
+    border-top: 1px solid var(--tray-border);
+    border-radius: 12px;
+}
+
+.dc-tray__left {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+}
+
+.dc-avatar {
+    position: relative;
+    width: 40px;
+    height: 40px;
+}
+
+    .dc-avatar img, .dc-avatar__initial {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #5865f2;
+        color: white;
+        font-weight: 700;
+        font-size: 16px;
+    }
+
+.dc-status {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 14px;
+    height: 14px;
+    border: 3px solid var(--tray-bg);
+    border-radius: 50%;
+}
+
+.dc-status--online {
+    background: #23a55a;
+}
+
+.dc-status--idle {
+    background: #f0b232;
+}
+
+.dc-status--dnd {
+    background: #f23f43;
+}
+
+.dc-status--offline {
+    background: #80848e;
+}
+
+.dc-user {
+    min-width: 0;
+}
+
+.dc-user__name {
+    color: var(--tray-text);
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 160px;
+}
+
+.dc-user__sub {
+    color: var(--tray-sub);
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+.dc-tray__actions {
+    display: flex;
+    gap: 6px;
+}
+
+.dc-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: var(--tray-btn);
+    border: 1px solid var(--tray-border);
+    cursor: pointer;
+    transition: background .15s ease, transform .05s ease;
+}
+
+    .dc-btn:hover {
+        background: var(--tray-btn-hover);
+    }
+
+    .dc-btn:active {
+        transform: translateY(1px);
+    }
+
+    .dc-btn.is-active {
+        background: var(--tray-active);
+        border-color: var(--tray-active);
+    }
+
+        .dc-btn.is-active svg {
+            filter: brightness(1.2);
+        }
+
+/* Sidebar khung trái (nếu bạn chưa có) */
+.sidebar-left {
+    width: 280px;
+    height: 100dvh;
+    background: #1e1f22;
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar-scroll {
+    flex: 1;
+    overflow: auto;
+}
+
+.sidebar-tray {
+    padding: 8px;
+}
+
+@media (max-width: 1280px) {
+    .dc-user__name {
+        max-width: 120px;
+    }
+}
+/* ======= DARK THEME CHUNG CHO CẢ WEB ======= */
+
+:root {
+    --color-bg-app: #050509; /* nền ngoài cùng */
+    --color-bg-sidebar: #141518; /* cột channels / friends sidebar */
+    --color-bg-body: #111214; /* vùng chat chính, friends main */
+    --color-bg-hover: #202228;
+    --color-bg-tray: #101117;
+    --color-line: #26282c;
+    --color-primary: #5865f2;
+    --color-primary-soft: rgba(88, 101, 242, 0.15);
+    --color-text-main: #f2f3f5;
+    --color-text-sub: #b5bac1;
+    --color-text-danger: #f04747;
+    --color-text-input: #dcddde;
+    --color-border: #26282c;
+}
+
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: var(--color-bg-app);
+    color: var(--color-text-main);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Các panel/chứa chính dùng màu tối đồng bộ */
+main[role="main"],
+.app-shell,
+.servers-col,
+.channels-col,
+.chat-root,
+.friends-root {
+    background: var(--color-bg-body);
+    color: var(--color-text-main);
+}
+
+/* Card, popup, menu, modal */
+.panel, .card, .dropdown-menu, .context-menu,
+.user-menu, .msg-menu-root {
+    background: #18191d;
+    border: 1px solid var(--color-line);
+    color: var(--color-text-main);
+}
+
+/* Nút chính */
+.btn-primary, .btn-main, .btn-accept {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #fff;
+}
+
+    .btn-primary:hover, .btn-main:hover, .btn-accept:hover {
+        filter: brightness(1.1);
+    }
+
+/* Nút phụ */
+.btn-secondary, .btn-outline, .btn-ghost {
+    background: #4f545c;
+    border-color: #4f545c;
+    color: #fff;
+}
+
+    .btn-secondary:hover, .btn-outline:hover, .btn-ghost:hover {
+        filter: brightness(1.1);
+    }
+
+/* Input, textbox */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+textarea,
+select {
+    background: #1a1b1f;
+    border: 1px solid var(--color-line);
+    color: var(--color-text-input);
+    border-radius: 4px;
+}
+
+    input:focus,
+    textarea:focus,
+    select:focus {
+        outline: none;
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 1px rgba(88,101,242,.6);
+    }
+
+/* Link */
+a {
+    color: var(--color-primary);
+}
+
+    a:hover {
+        color: #818cf8;
+    }
+
+/* ======= THANH CUỘN MẢNH KIỂU DISCORD ======= */
+
+/* Chrome / Edge / Safari */
+*::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+    background-color: #202225;
+    border-radius: 999px;
+}
+
+    *::-webkit-scrollbar-thumb:hover {
+        background-color: #2f3136;
+    }
+
+/* Firefox */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: #202225 transparent;
+}

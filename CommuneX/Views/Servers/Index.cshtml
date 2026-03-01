@@ -1,0 +1,66 @@
+﻿@model IEnumerable<CommuneX.Models.Chat.Server>
+@{
+    ViewData["Title"] = "Servers";
+    var count = Model?.Count() ?? 0;
+}
+
+@if (TempData["JoinMsg"] != null)
+{
+    <div class="alert alert-info">@TempData["JoinMsg"]</div>
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h2 class="m-0">Servers của bạn <small class="text-muted">(@count)</small></h2>
+    <a class="btn btn-primary btn-sm" asp-action="Create" asp-controller="Servers">+ Tạo server</a>
+</div>
+
+@if (count == 0)
+{
+    <div class="alert alert-warning">
+        Chưa có server nào bạn là thành viên. Tạo server mới hoặc nhờ bạn bè gửi link mời (dạng <code>/invite/&lt;code&gt;</code>).
+    </div>
+}
+else
+{
+    <table class="table table-dark table-striped align-middle">
+        <thead>
+            <tr>
+                <th style="width:60px">#</th>
+                <th>Tên</th>
+                <th style="width:260px">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var s in Model!)
+            {
+                <tr>
+                    <td>@s.Id</td>
+                    <td>@s.Name</td>
+                    <td class="d-flex gap-2">
+                        <a class="btn btn-sm btn-outline-info"
+                           asp-controller="Servers" asp-action="Details" asp-route-id="@s.Id">
+                            Mở server
+                        </a>
+                        <button class="btn btn-sm btn-success" onclick="createInvite(@s.Id)">
+                            Tạo link mời
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<script>
+    async function createInvite(serverId){
+      try{
+        const res = await fetch(`/Invites/Create?serverId=${serverId}`, { method: 'POST' });
+        if(!res.ok){ alert('Không tạo được link mời (có thể bạn không phải Owner).'); return; }
+        const data = await res.json();
+        await navigator.clipboard.writeText(data.url);
+        alert('Đã copy link mời:\n' + data.url + '\nGửi link này cho người cần tham gia.');
+      }catch(e){
+        alert('Lỗi tạo invite: ' + e);
+      }
+    }
+</script>

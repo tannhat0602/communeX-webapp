@@ -1,0 +1,20 @@
+﻿@{
+    // 1. Chỉ định Layout gốc mà trang này sẽ sử dụng
+    if (ViewData.TryGetValue("ParentLayout", out var parentLayout))
+    {
+        Layout = parentLayout.ToString();
+    }
+    else
+    {
+        Layout = "/Views/Shared/_Layout.cshtml";
+    }
+}
+
+<div>
+    @RenderBody()
+</div>
+
+@* 2. Quan trọng: Đảm bảo Section Scripts được render (hoặc truyền lên trên) *@
+@section Scripts {
+    @RenderSection("Scripts", required: false)
+}

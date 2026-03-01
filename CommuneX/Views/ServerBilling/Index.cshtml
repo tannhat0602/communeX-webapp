@@ -1,0 +1,542 @@
+﻿@model CommuneX.Models.Servers.ServerBillingSummaryViewModel
+
+@{
+    ViewData["Title"] = "Nâng cấp máy chủ";
+}
+
+<style>
+    .billing-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+    }
+
+    .billing-modal {
+        width: 880px;
+        max-width: 96vw;
+        max-height: 90vh;
+        background-color: #313338;
+        border-radius: 8px;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    @@media (max-width: 900px) {
+        .billing-modal {
+            width: 100%;
+            max-width: 100%;
+            max-height: 100vh;
+            border-radius: 0;
+        }
+    }
+
+    .billing-modal-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid #202225;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+    }
+
+    .billing-header-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .billing-header-title {
+        font-size: 18px;
+        font-weight: 600;
+        color: #ffffff;
+    }
+
+    .billing-header-sub {
+        font-size: 13px;
+        color: #b5bac1;
+    }
+
+    .billing-close-btn {
+        border: none;
+        background: transparent;
+        color: #b5bac1;
+        font-size: 18px;
+        cursor: pointer;
+        padding: 4px;
+        border-radius: 4px;
+    }
+
+        .billing-close-btn:hover {
+            background-color: #404249;
+            color: #ffffff;
+        }
+
+    .billing-modal-body {
+        padding: 16px 20px 20px 20px;
+        overflow-y: auto;
+    }
+
+    .billing-alert {
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-size: 13px;
+        margin-bottom: 12px;
+    }
+
+    .billing-alert-success {
+        background-color: #2d7d46;
+        color: #ffffff;
+    }
+
+    .billing-alert-error {
+        background-color: #f23f43;
+        color: #ffffff;
+    }
+
+    .billing-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: 16px;
+    }
+
+    @@media (max-width: 900px) {
+        .billing-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .billing-card {
+        background-color: #2b2d31;
+        border-radius: 8px;
+        padding: 14px 16px;
+        box-sizing: border-box;
+    }
+
+    .billing-card-title {
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 6px;
+        color: #ffffff;
+    }
+
+    .billing-card-sub {
+        font-size: 12px;
+        color: #b5bac1;
+        margin-bottom: 10px;
+    }
+
+    .billing-current-plan-name {
+        font-size: 18px;
+        font-weight: 600;
+        margin-bottom: 4px;
+        color: #ffffff;
+    }
+
+    .billing-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    .billing-badge-active {
+        background-color: #3ba55d;
+        color: #ffffff;
+    }
+
+    .billing-badge-free {
+        background-color: #4f545c;
+        color: #ffffff;
+    }
+
+    .billing-meta-row {
+        font-size: 12px;
+        color: #b5bac1;
+        margin-top: 4px;
+    }
+
+        .billing-meta-row span {
+            font-weight: 500;
+            color: #ffffff;
+        }
+
+    .plans-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 10px;
+    }
+
+    .plan-card {
+        background-color: #313338;
+        border-radius: 8px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        border: 1px solid transparent;
+        transition: border-color 80ms ease, background-color 80ms ease, transform 80ms ease;
+    }
+
+        .plan-card:hover {
+            border-color: #5865f2;
+            background-color: #383a40;
+            transform: translateY(-1px);
+        }
+
+    .plan-card-active {
+        border-color: #3ba55d;
+    }
+
+    .plan-name-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .plan-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: #ffffff;
+    }
+
+    .plan-price {
+        font-size: 13px;
+        color: #ffffff;
+    }
+
+    .plan-desc {
+        font-size: 12px;
+        color: #b5bac1;
+    }
+
+    .plan-meta {
+        font-size: 11px;
+        color: #b5bac1;
+        margin-top: 2px;
+    }
+
+        .plan-meta span {
+            color: #ffffff;
+            font-weight: 500;
+        }
+
+    .plan-actions {
+        margin-top: 6px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+    }
+
+    .btn-upgrade {
+        border: none;
+        border-radius: 4px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        background-color: #5865f2;
+        color: #ffffff;
+    }
+
+        .btn-upgrade:hover {
+            background-color: #4752c4;
+        }
+
+        .btn-upgrade:disabled {
+            background-color: #4f545c;
+            cursor: not-allowed;
+        }
+
+    .billing-note {
+        font-size: 11px;
+        color: #b5bac1;
+        margin-top: 2px;
+    }
+
+    .payments-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 8px;
+        max-height: 160px;
+        overflow-y: auto;
+    }
+
+    .payment-item {
+        font-size: 12px;
+        color: #b5bac1;
+        padding: 6px 8px;
+        border-radius: 4px;
+        background-color: #313338;
+    }
+
+        .payment-item strong {
+            color: #ffffff;
+        }
+
+    .payment-status-paid {
+        color: #3ba55d;
+        font-weight: 600;
+    }
+
+    .payment-status-pending {
+        color: #faa61a;
+        font-weight: 600;
+    }
+
+    .payment-status-failed {
+        color: #f23f43;
+        font-weight: 600;
+    }
+
+    .payment-status-cancelled {
+        color: #b5bac1;
+        font-weight: 600;
+    }
+</style>
+
+<div class="billing-modal-backdrop">
+    <div class="billing-modal">
+        <div class="billing-modal-header">
+            <div class="billing-header-text">
+                <div class="billing-header-title">
+                    Nâng cấp máy chủ: @Model.ServerName
+                </div>
+                <div class="billing-header-sub">
+                    Tăng giới hạn thành viên, kênh và dung lượng upload cho server của bạn.
+                </div>
+            </div>
+            <button type="button" class="billing-close-btn" onclick="closeBillingModal()">
+                ×
+            </button>
+        </div>
+
+        <div class="billing-modal-body">
+            @if (TempData["Success"] != null)
+            {
+                <div class="billing-alert billing-alert-success">
+                    @TempData["Success"]
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="billing-alert billing-alert-error">
+                    @TempData["Error"]
+                </div>
+            }
+
+            <div class="billing-grid">
+                <!-- Cột trái: gói hiện tại + lịch sử thanh toán -->
+                <div class="billing-card">
+                    <div class="billing-card-title">
+                        Gói hiện tại
+                    </div>
+                    <div class="billing-card-sub">
+                        Xem thông tin gói đang áp dụng cho máy chủ này.
+                    </div>
+
+                    @if (Model.ActiveSubscription != null && Model.ActiveSubscription.Plan != null)
+                    {
+                        var sub = Model.ActiveSubscription;
+                        var plan = sub.Plan;
+                        var isFree = plan.MonthlyPrice <= 0;
+
+                        <div class="billing-current-plan-name">
+                            @plan.Name
+                        </div>
+
+                        <div>
+                            <span class="billing-badge @(isFree ? "billing-badge-free" : "billing-badge-active")">
+                                @(isFree ? "FREE" : "ĐANG ACTIVE")
+                            </span>
+                        </div>
+
+                        <div class="billing-meta-row">
+                            Giá: <span>
+                                @(plan.MonthlyPrice > 0
+                                                            ? plan.MonthlyPrice.ToString("N0") + "đ / tháng"
+                                                            : "0đ (miễn phí)")
+                            </span>
+                        </div>
+                        <div class="billing-meta-row">
+                            Hết hạn:
+                            <span>
+                                @(sub.ExpiresAt.HasValue
+                                                            ? sub.ExpiresAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                                            : "Không giới hạn")
+                            </span>
+                        </div>
+                        <div class="billing-meta-row">
+                            Chủ thanh toán: <span>@(sub.Owner != null ? sub.Owner.UserName : "Không rõ")</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="billing-current-plan-name">
+                            Free
+                        </div>
+                        <div>
+                            <span class="billing-badge billing-badge-free">
+                                FREE
+                            </span>
+                        </div>
+                        <div class="billing-meta-row">
+                            Server hiện đang dùng gói miễn phí mặc định.
+                        </div>
+                    }
+
+                    <hr style="border-color: #202225; margin: 12px 0;" />
+
+                    <div class="billing-card-title" style="margin-bottom:4px;">
+                        Lịch sử thanh toán gần đây
+                    </div>
+                    @if (Model.RecentPayments != null && Model.RecentPayments.Count > 0)
+                    {
+                        <div class="payments-list">
+                            @foreach (var p in Model.RecentPayments)
+                            {
+                                var statusClass = "payment-status-pending";
+                                var statusText = "Pending";
+
+                                if (p.Status == CommuneX.Models.Chat.PaymentStatus.Paid)
+                                {
+                                    statusClass = "payment-status-paid";
+                                    statusText = "Paid";
+                                }
+                                else if (p.Status == CommuneX.Models.Chat.PaymentStatus.Failed)
+                                {
+                                    statusClass = "payment-status-failed";
+                                    statusText = "Failed";
+                                }
+                                else if (p.Status == CommuneX.Models.Chat.PaymentStatus.Cancelled)
+                                {
+                                    statusClass = "payment-status-cancelled";
+                                    statusText = "Cancelled";
+                                }
+
+                                <div class="payment-item">
+                                    <div>
+                                        <strong>@(p.Subscription != null && p.Subscription.Plan != null ? p.Subscription.Plan.Name : "Gói không rõ")</strong>
+                                        - @p.Amount.ToString("N0")đ
+                                    </div>
+                                    <div>
+                                        <span class="@statusClass">@statusText</span>
+                                        &nbsp;·&nbsp;
+                                        @p.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                        @if (!string.IsNullOrEmpty(p.Provider))
+                                        {
+                                            <text> · @p.Provider</text>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="billing-card-sub">
+                            Chưa có thanh toán nào cho máy chủ này.
+                        </div>
+                    }
+                </div>
+
+                <!-- Cột phải: danh sách gói để nâng cấp -->
+                <div class="billing-card">
+                    <div class="billing-card-title">
+                        Các gói nâng cấp
+                    </div>
+                    <div class="billing-card-sub">
+                        Chọn gói để nâng cấp. Hiện tại thanh toán được mô phỏng trực tiếp trong hệ thống (phù hợp đồ án).
+                    </div>
+
+                    <div class="plans-grid">
+                        @if (Model.Plans != null && Model.Plans.Count > 0)
+                        {
+                            var activePlanId = Model.ActiveSubscription?.PlanId;
+
+                            foreach (var plan in Model.Plans)
+                            {
+                                var isActive = activePlanId.HasValue && activePlanId.Value == plan.Id;
+                                var isFreePlan = plan.MonthlyPrice <= 0;
+
+                                <div class="plan-card @(isActive ? "plan-card-active" : "")">
+                                    <div class="plan-name-row">
+                                        <div class="plan-name">
+                                            @plan.Name
+                                        </div>
+                                        <div class="plan-price">
+                                            @(plan.MonthlyPrice > 0
+                                                                                ? plan.MonthlyPrice.ToString("N0") + "đ / tháng"
+                                                                                : "Miễn phí")
+                                        </div>
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(plan.Description))
+                                    {
+                                        <div class="plan-desc">
+                                            @plan.Description
+                                        </div>
+                                    }
+
+                                    <div class="plan-meta">
+                                        Tối đa <span>@plan.MaxMembers</span> thành viên ·
+                                        <span>@plan.MaxTextChannels</span> kênh chat ·
+                                        <span>@plan.MaxVoiceChannels</span> kênh voice ·
+                                        Upload <span>@plan.MaxUploadSizeMb</span> MB
+                                    </div>
+
+                                    <div class="plan-actions">
+                                        <form asp-action="CreateSubscription"
+                                              asp-route-serverId="@Model.ServerId"
+                                              method="post">
+                                            <input type="hidden" name="planId" value="@plan.Id" />
+                                            <input type="hidden" name="months" value="1" />
+                                            <button type="submit"
+                                                    class="btn-upgrade"
+                                                    @( (!Model.IsOwner || isActive) ? "disabled" : null )>
+                                                @(isActive ? "Đang sử dụng" : "Nâng cấp 1 tháng")
+                                            </button>
+                                        </form>
+
+                                        @if (!Model.IsOwner)
+                                        {
+                                            <div class="billing-note">
+                                                Chỉ chủ server mới được nâng cấp.
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="billing-card-sub">
+                                Hiện chưa cấu hình gói nào trong hệ thống.
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function closeBillingModal() {
+        if (window.history.length > 1) {
+            window.history.back();
+        } else {
+            window.location.href = "/";
+        }
+    }
+</script>

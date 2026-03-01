@@ -1,0 +1,32 @@
+﻿@* Views/Chat/Index.cshtml *@
+
+@model IEnumerable<CommuneX.Models.Chat.Room>
+@{
+    ViewData["Title"] = "Phòng Chat";
+}
+
+<h1>Danh sách Phòng Chat</h1>
+<hr />
+
+<p>
+    @* Liên kết đến trang Tạo Phòng Chat *@
+    <a asp-action="Create" class="btn btn-primary">Tạo Phòng Chat Mới</a>
+</p>
+
+<div class="row">
+    @foreach (var room in Model)
+    {
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">@room.Name</h5>
+                    <p class="card-text">ID: @room.Id</p>
+                    @* Liên kết đến trang Tham gia Phòng Chat *@
+                    <a asp-action="Join" asp-route-id="@room.Id" class="btn btn-success">
+                        Tham gia
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+</div>

@@ -1,0 +1,33 @@
+﻿@using System.Security.Claims
+@{
+    var meId = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+    var meName = User?.Identity?.Name ?? "";
+    var meEmail = User?.FindFirst(ClaimTypes.Email)?.Value ?? meName;
+
+    var historyJson = (string)ViewBag.HistoryJson ?? "[]";
+    var other = (CommuneX.Data.ApplicationUser)ViewBag.Other;
+    var tid = int.TryParse(Context.Request.RouteValues["id"]?.ToString(), out var x) ? x : 0;
+
+    var vm = new CommuneX.Models.Chat.ChatShellVm
+    {
+        Title = other?.UserName ?? other?.Email ?? "Tin nhắn trực tiếp",
+        Mode = "dm",
+        TargetId = tid,
+        HubUrl = "/directHub",
+        HistoryJson = historyJson,
+        MeId = meId,
+        MeName = meName,
+        MeEmail = meEmail,
+
+        EnableVoice = false,      // DM không cần voice message
+        RoomType = "dm",
+        EnableVoiceCall = false,
+        VoiceHubUrl = "/voiceHub"
+    };
+
+}
+@await Html.PartialAsync("~/Views/Shared/Chat/_ChatShell.cshtml", vm)
+
+@section Scripts {
+    @await Html.PartialAsync("~/Views/Shared/Chat/_ChatShell.Scripts.cshtml", vm)
+}

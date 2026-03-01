@@ -1,0 +1,1127 @@
+﻿@model CommuneX.Models.Friends.FriendsIndexViewModel
+@using CommuneX.Data 
+@using Microsoft.AspNetCore.Identity 
+@inject UserManager<CommuneX.Data.ApplicationUser> UserManager // Injection UserManager
+@inject SignInManager<CommuneX.Data.ApplicationUser> SignInManager // Injection SignInManager (thường đi kèm)
+@{
+    ViewData["Title"] = "";
+    // Lấy ID người dùng hiện tại để xử lý lời mời
+    var meId = UserManager.GetUserId(User); // UserManager không còn bị lỗi gạch đỏ
+}
+
+<style>
+    /* -------------------------------------- */
+    /* FRIENDS PAGE - NEON CYBERPUNK (ĐÃ KHẮC PHỤC LỖI TÊN THUỘC TÍNH MODEL) */
+    /* -------------------------------------- */
+    .friends-page {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: #10141D;
+        color: #E5F3FF;
+    }
+
+
+    .friends-topbar {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 12px 20px;
+        border-bottom: 1px solid #1F253C;
+        background: #161A28; /* Nền tối hơn */
+        flex-shrink: 0;
+    }
+
+    .friends-topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .friends-topbar-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: #E5F3FF;
+        margin-right: 12px;
+        text-shadow: 0 0 5px rgba(0, 230, 230, 0.5);
+    }
+
+    .friends-topbar-tab {
+        padding: 6px 10px;
+        border: none;
+        background: transparent;
+        color: #7A90B8;
+        font-size: 14px;
+        font-weight: 500;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: all 0.2s;
+        white-space: nowrap;
+    }
+
+    .friends-topbar-tab:hover {
+        color: #E5F3FF;
+        background: #1A1F30;
+    }
+
+    .friends-topbar-tab.is-active {
+        background: #00E6E6; /* Cyan Neon */
+        color: #080A15;
+        font-weight: 700;
+        box-shadow: 0 0 5px rgba(0, 230, 230, 0.5);
+    }
+
+    /* Nút THÊM BẠN – màu Magenta nổi bật */
+    .friends-topbar-addbtn {
+        padding: 6px 14px;
+        border-radius: 4px;
+        border: none;
+        background: #FF40FF;
+        color: #080A15;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        white-space: nowrap;
+        box-shadow: 0 0 8px rgba(255, 64, 255, 0.5);
+    }
+
+    .friends-topbar-addbtn:hover {
+        background: #FF00FF;
+    }
+
+    /* Khi đang ở chế độ "Thêm bạn" */
+    .friends-topbar-addbtn.is-active-add {
+        background: #1A1F30;
+        color: #FF40FF;
+        box-shadow: 0 0 5px rgba(255, 64, 255, 0.5) inset;
+    }
+
+    /* Khối quick-add + results */
+    .quick-add {
+        padding: 10px 20px;
+        display: none; /* ẩn mặc định, chỉ hiện khi bấm "Thêm bạn" */
+        gap: 10px;
+        align-items: center;
+        border-bottom: 1px solid #1F253C;
+        background: #161A28;
+    }
+
+    .quick-add input {
+        flex: 1;
+        min-width: 260px;
+        background: #10141D;
+        border: 1px solid #1F253C;
+        color: #E5F3FF;
+        border-radius: 4px;
+        padding: 8px 10px;
+        outline: none;
+    }
+
+    .quick-add input:focus {
+        border-color: #00E6E6;
+        box-shadow: 0 0 5px rgba(0, 230, 230, 0.5);
+    }
+
+    .btn-primary {
+        background: #00E6E6;
+        border: none;
+        color: #080A15;
+        border-radius: 4px;
+        padding: 8px 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .btn-primary:hover {
+        background: #00FFFF;
+    }
+
+    .add-results {
+        padding: 8px 20px 12px;
+        border-bottom: 1px solid #1F253C;
+        background: #10141D;
+        display: none;
+    }
+
+    .result-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #161A28;
+        border: 1px solid #1F253C;
+        border-radius: 4px;
+        padding: 10px 12px;
+        margin-top: 8px;
+    }
+
+    .result-main {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+    }
+
+    .result-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 4px; /* Góc vuông */
+        background: #FF40FF;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        color: #080A15;
+        text-shadow: none;
+    }
+
+    .result-name {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .result-name b {
+        color: #E5F3FF;
+        font-weight: 600;
+    }
+
+    .result-name small {
+        color: #7A90B8;
+        font-size: 12px;
+    }
+
+    .btn-ghost {
+        background: transparent;
+        border: 1px solid #7A90B8;
+        color: #00E6E6;
+        border-radius: 4px;
+        padding: 8px 12px;
+        cursor: pointer;
+        font-size: 13px;
+        transition: all 0.2s;
+    }
+
+    .btn-ghost:hover {
+        background: #00E6E6;
+        color: #080A15;
+    }
+
+    .btn-ghost[disabled] {
+        opacity: .4;
+        cursor: not-allowed;
+        background: #161A28;
+        color: #7A90B8;
+        border-color: #1F253C;
+    }
+
+    .friends-body {
+        padding: 16px 20px;
+        overflow-y: auto;
+        flex: 1;
+        background: #10141D;
+    }
+
+    .friends-section + .friends-section {
+        margin-top: 24px;
+    }
+
+    .friends-section h3 {
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+        color: #FF40FF; /* Magenta nổi bật */
+        margin-bottom: 8px;
+        text-shadow: 0 0 3px rgba(255, 64, 255, 0.5);
+    }
+
+    .friends-empty {
+        color: #7A90B8;
+        font-size: 14px;
+        font-style: italic;
+    }
+
+    .friends-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .friend-item {
+        background: transparent;
+        border-radius: 4px;
+        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #1F253C;
+        transition: background .12s ease;
+    }
+
+    .friend-item:last-child {
+        border-bottom: none;
+    }
+
+    .friend-item:hover {
+        background: #161A28;
+    }
+
+
+    .friend-main {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .friend-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 4px;
+        background: #00E6E6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 14px;
+        color: #080A15;
+        text-shadow: none;
+    }
+
+    /* Hiệu ứng Avatar khi Online */
+    .friend-item[data-status="online"] .friend-avatar {
+        box-shadow: 0 0 5px rgba(0, 230, 230, 0.7);
+    }
+
+    .friend-text {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .friend-name {
+        font-size: 14px;
+        color: #E5F3FF;
+        font-weight: 600;
+    }
+
+    .friend-sub {
+        font-size: 12px;
+        color: #7A90B8;
+    }
+
+    .friend-status {
+        font-size: 12px;
+        margin-top: 2px;
+        color: #7A90B8;
+    }
+
+    .friend-status-online {
+        color: #39FF14; /* Neon Green */
+    }
+
+    .friend-status-offline {
+        color: #5C6A88;
+    }
+
+    /* Nút bên phải (nhắn tin + 3 chấm) */
+    .friend-actions {
+        display: flex;
+        gap: 6px;
+        opacity: 0;
+        transition: opacity .12s ease;
+    }
+
+    /* Hover vào hàng mới hiện action – giống Discord */
+    .friend-item:hover .friend-actions {
+        opacity: 1;
+    }
+
+    /* Style chung cho icon button */
+    .friend-icon-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
+        border: none;
+        background: #1A1F30;
+        color: #7A90B8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background .12s ease, color .12s ease, transform .05s ease;
+    }
+
+    .friend-icon-btn svg {
+        width: 18px;
+        height: 18px;
+        display: block;
+    }
+
+    .friend-icon-btn svg path {
+        fill: currentColor;
+    }
+
+    .friend-icon-btn:hover {
+        background: #FF40FF;
+        color: #080A15;
+    }
+
+    .friend-icon-btn:active {
+        transform: translateY(1px);
+    }
+
+    /* QUICK SWITCHER - Giữ nguyên style đã nâng cấp */
+
+</style>
+
+<div class="friends-page">
+    <div class="friends-topbar">
+        <div class="friends-topbar-left">
+            <span class="friends-topbar-title">Bạn bè</span>
+
+            <button id="friendsTabAll"
+                    type="button"
+                    class="friends-topbar-tab is-active"
+   
+                    data-filter="all">
+                Tất cả
+            </button>
+
+            <button id="friendsTabOnline"
+                    type="button"
+                    class="friends-topbar-tab"
+ 
+                    data-filter="online">
+                Trực tuyến
+            </button>
+
+            <button id="btnShowAddFriend"
+                    type="button"
+                   
+                    class="friends-topbar-addbtn">
+                Thêm bạn
+            </button>
+        </div>
+    </div>
+
+    <form id="quickAddForm" class="quick-add">
+        <input id="quickAddInput" name="q" type="text" placeholder="Nhập username để kết bạn..." />
+        <button type="submit" class="btn-primary">+ Thêm Bạn</button>
+    </form>
+
+    <div id="quickAddResults" class="add-results"></div>
+
+    <div class="friends-body">
+        <div class="friends-section">
+            <h3>Lời mời kết bạn đến</h3>
+            @if (!Model.IncomingRequests.Any())
+            {
+                <p class="friends-empty">Không có lời mời kết bạn nào.</p>
+            }
+ 
+            else
+            {
+                <ul class="friends-list">
+                    @foreach (var req in Model.IncomingRequests)
+                    {
+                
+                        var name = !string.IsNullOrEmpty(req.FromDisplayName)
+                        ?
+                        req.FromDisplayName
+                        : req.FromUserName;
+                        <li class="friend-item">
+                            <div class="friend-main">
+                                <div class="friend-avatar">@((name ?? "?").Substring(0, 1).ToUpper())</div>
+                                <div class="friend-text">
+ 
+                                    <div class="friend-name">@name</div>
+                                    <div class="friend-sub">@req.FromUserName</div>
+                           
+                                </div>
+                            </div>
+                            <div class="friend-actions">
+                                <form asp-action="Accept" method="post" style="display:inline;">
+   
+                                    <input type="hidden" name="id" value="@req.Id" />
+                                    <button type="submit" class="btn btn-sm btn-primary">Chấp nhận</button>
+                      
+                                </form>
+                                <form asp-action="Decline" method="post" style="display:inline; margin-left:4px;">
+                                    <input type="hidden" name="id" value="@req.Id" />
+              
+                                    <button type="submit" class="btn btn-sm btn-secondary">Từ chối</button>
+                                </form>
+                            </div>
+             
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="friends-section">
+            <h3>Bạn bè</h3>
+           
+            @if (!Model.Friends.Any())
+            {
+                <p class="friends-empty">Bạn chưa có bạn bè nào.</p>
+            }
+            else
+            {
+                <ul class="friends-list">
+           
+                @foreach (var f in Model.Friends)
+                    {
+                        var name = !string.IsNullOrEmpty(f.DisplayName) ?
+                        f.DisplayName : f.UserName;
+
+                        <li class="friend-item"
+                            data-user-id="@f.UserId"
+                            data-status="@(f.IsOnline ? "online" : "offline")">
+                            <div class="friend-main">
+       
+                                <div class="friend-avatar">
+                                    @((name ?? "?").Substring(0, 1).ToUpper())
+                                </div>
+
+   
+                                <div class="friend-text">
+                                    <div class="friend-name">@name</div>
+                                 
+                                    <div class="friend-status friend-status-@(f.IsOnline ? "online" : "offline")">
+                                        @(f.IsOnline ? "Trực tuyến" : "Ngoại tuyến")
+                                    </div>
+         
+                                </div>
+                            </div>
+
+                            <div class="friend-actions">
+                    
+                                <button type="button"
+                                        class="friend-icon-btn friend-dm-btn"
+          
+                                        data-dm-user-id="@f.UserId"
+                                        title="Nhắn tin">
+                             
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M4 5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H9.5L6 18.5V15H7a3 3 0 0 1-3-3V5z" />
+                        
+                                    </svg>
+                                </button>
+
+                                <button type="button"
+                                        class="friend-icon-btn friend-more-btn"
+                                        data-menu-user-id="@f.UserId"
+      
+                                        title="Thao tác khác">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                       
+                                        <path d="M5 12a2 2 0 1 1 4 0 2 2 0 0 1-4 0zm5 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0zm5 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0z" />
+                                    </svg>
+      
+                                </button>
+                            </div>
+                        </li>
+                    }
+  
+                </ul>
+            }
+        </div>
+    </div>
+</div>
+
+<div id="quickSwitcher" class="qs-overlay">
+    <div class="qs-backdrop" data-qs-close></div>
+    <div class="qs-panel">
+        <div class="qs-header">
+            <span class="qs-title">Tìm kiếm hoặc bắt đầu cuộc trò chuyện</span>
+            <button type="button" class="qs-close" data-qs-close>&times;</button>
+ 
+        </div>
+        <div class="qs-input-wrap">
+            <span class="qs-input-icon">🔍</span>
+            <input id="qsInput" type="text" placeholder="Nhập tên kênh hoặc bạn bè..." autocomplete="off" />
+        </div>
+        <div id="qsList" class="qs-list"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        
+        (function () {
+            const btnToggle = document.getElementById('btnShowAddFriend');
+            const quickAdd = document.getElementById('quickAddForm');
+            const quickInput = document.getElementById('quickAddInput');
+            const panel = document.getElementById('quickAddResults');
+            const friendsBody = document.querySelector('.friends-body');
+
+            let addMode = false;
+            function esc(s) {
+                return String(s ?? '').replace(/[&<>"']/g, c =>
+                    c === '&' ? '&amp;' :
+                        c === '<' ? '&lt;' :
+                       
+                        c === '>' ? '&gt;' :
+                                c === '"' ? '&quot;' : '&#39;');
+            }
+
+            function statusText(st) {
+                switch ((st || 'none').toLowerCase()) {
+                    case 'friends': return 'Đã là bạn bè';
+                    case 'outgoing': return 'Đã gửi lời mời';
+                    case 'incoming': return 'Đang chờ bạn chấp nhận';
+                    default: return '';
+                }
+            }
+
+            async function getStatus(userId) {
+                try {
+                    const r = await fetch('/friends/status?userId=' + encodeURIComponent(userId));
+                    if (!r.ok) return 'none';
+                    const j = await r.json();
+                    return (j.status || 'none').toLowerCase();
+                } catch { return 'none';
+                }
+            }
+
+            function enterAddMode() {
+                addMode = true;
+                if (quickAdd) quickAdd.style.display = 'flex';
+                if (friendsBody) friendsBody.style.display = 'none';
+                if (panel) {
+                    panel.style.display = 'none';
+                    panel.innerHTML = '';
+                }
+                if (btnToggle) btnToggle.classList.add('is-active-add');
+                if (quickInput) {
+                    quickInput.value = '';
+                    quickInput.focus();
+                }
+            }
+
+            function exitAddMode() {
+                addMode = false;
+                if (quickAdd) quickAdd.style.display = 'none';
+                if (friendsBody) friendsBody.style.display = '';
+                if (panel) {
+                    panel.style.display = 'none';
+                    panel.innerHTML = '';
+                }
+                if (btnToggle) btnToggle.classList.remove('is-active-add');
+            }
+
+            // cho script khác gọi
+            window.FriendsAddMode = {
+                enter: enterAddMode,
+                exit: exitAddMode,
+                isAdd: () => addMode
+            };
+            btnToggle?.addEventListener('click', () => {
+                if (addMode) {
+                    exitAddMode();
+                } else {
+                    enterAddMode();
+                }
+     
+            });
+
+            async function renderResults(users) {
+                if (!Array.isArray(users) || users.length === 0) {
+                    panel.style.display = 'block';
+                    panel.innerHTML = `<div style="padding:10px; color:#7A90B8;">Không tìm thấy người dùng phù hợp.</div>`;
+                    return;
+                }
+                panel.style.display = 'block';
+                panel.innerHTML = '';
+                for (const u of users) {
+                    const row = document.createElement('div');
+                    row.className = 'result-row';
+                    row.innerHTML = `
+                        <div class="result-main">
+                          <div class="result-avatar">${esc((u.displayName || u.userName || '?').charAt(0).toUpperCase())}</div>
+                          <div class="result-name">
+            
+                            <b>${esc(u.displayName || u.userName)}</b>
+                            <small>@@${esc(u.userName)}</small>
+                          </div>
+                          <span class="badge" 
+                            data-badge style="color:#7A90B8;margin-left:8px;"></span>
+                        </div>
+                        <div><button class="btn-ghost" data-add data-user-id="${u.id}">Thêm bạn</button></div>
+                    `;
+                    panel.appendChild(row);
+
+                    const badge = row.querySelector('[data-badge]');
+                    const btn = row.querySelector('[data-add]');
+
+                    const st = await getStatus(u.id);
+                    badge.textContent = statusText(st);
+                    if (st === 'friends' || st === 'incoming' || st === 'outgoing') {
+                        btn.disabled = true;
+                        if (st === 'friends') btn.textContent = 'Bạn bè';
+                        if (st === 'outgoing') btn.textContent = 'Đã gửi lời mời';
+                        if (st === 'incoming') btn.textContent = 'Đang chờ phản hồi';
+                    }
+
+                    btn?.addEventListener('click', async () => {
+                        const targetUserId = btn.getAttribute('data-user-id');
+                        if (!targetUserId) return;
+                        try {
+                            const r = await fetch('/friends/send', {
+                  
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ targetUserId: targetUserId })
+             
+                            });
+                            if (!r.ok) {
+                                const t = await r.text();
+                   
+                                alert(t || 'Gửi lời mời thất bại');
+                                return;
+                            }
+                     
+                            btn.disabled = true;
+                            btn.textContent = 'Đã gửi lời mời';
+                            badge.textContent = 'Đã gửi lời mời';
+                        } 
+                        catch (e) {
+                            console.error(e);
+                            alert('Không gửi được lời mời.');
+                        }
+              
+                    });
+                }
+            }
+
+            quickAdd?.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const term = (quickInput.value || '').trim();
+                if (!term) return;
+
+          
+                try {
+                    const res = await fetch('/friends/search?term=' + encodeURIComponent(term));
+                    const users = await res.json();
+
+                    const exact = (users || []).find(x => String(x.userName || '').toLowerCase() === term.toLowerCase());
+            
+                    if (exact) {
+                        const stRes = await fetch('/friends/status?userId=' + encodeURIComponent(exact.id));
+                        let st = 'none';
+                        if (stRes.ok) {
+       
+                            const j = await stRes.json();
+                            st = (j.status || 'none').toLowerCase();
+                        }
+                   
+                        if (st === 'friends') return alert('Hai bạn đã là bạn bè.');
+                        if (st === 'outgoing') return alert('Bạn đã gửi lời mời trước đó.');
+                        if (st === 'incoming') return alert('Người này đã gửi lời mời — vào mục Lời mời để chấp nhận.');
+                        
+                        const send = await fetch('/friends/send', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ targetUserId: exact.id })
+  
+                        });
+                        if (send.ok) {
+                            alert('Đã gửi yêu cầu kết bạn!');
+                            quickInput.value = '';
+                            panel.style.display = 'none';
+                            panel.innerHTML = '';
+                            return;
+                        }
+                    }
+
+                    await renderResults(users);
+                } catch (err) {
+                    console.error(err);
+                    panel.style.display = 'block';
+                    panel.innerHTML = `<div style="padding:10px; color:#7A90B8;">Không tìm thấy người dùng phù hợp.</div>`;
+                }
+            });
+        })();
+    </script>
+
+    <script>
+        function applyFriendsFilter(filter) {
+            // Lọc danh sách bạn bè
+            const friendRows = document.querySelectorAll('.friends-section:last-child .friend-item[data-status]');
+            if (friendRows.length) {
+                friendRows.forEach(row => {
+                    const status = row.getAttribute('data-status') || 'offline';
+                    if (filter === 'all') {
+                        row.style.display = '';
+                    } else if (filter === 'online') {
+              
+                        row.style.display = (status === 'online') ? '' : 'none';
+                    }
+                });
+            }
+            
+            // Ẩn/Hiện lời mời đến
+            const incomingSection = document.querySelector('.friends-section:first-child');
+            if (incomingSection) {
+                incomingSection.style.display = (filter === 'all') ? '' : 'none';
+            }
+        }
+
+        document.addEventListener('click', function (ev) {
+            const tab = ev.target.closest('.friends-topbar-tab');
+            if (!tab) return;
+
+            // Thoát chế độ thêm bạn nếu đang bật
+            if (window.FriendsAddMode && window.FriendsAddMode.exit) {
+                window.FriendsAddMode.exit();
+            }
+
+            document.querySelectorAll('.friends-topbar-tab')
+                .forEach(b => b.classList.remove('is-active'));
+            tab.classList.add('is-active');
+
+            const filter = tab.getAttribute('data-filter') || 'all';
+            applyFriendsFilter(filter);
+        });
+        document.addEventListener('DOMContentLoaded', function () {
+            applyFriendsFilter('all');
+        });
+    </script>
+
+    <script>
+        (function () {
+            const overlay = document.getElementById('quickSwitcher');
+            const input   = document.getElementById('qsInput');
+            const listEl  = document.getElementById('qsList');
+
+            // Nếu không có overlay trên trang thì thôi
+   
+            if (!overlay || !input || !listEl) return;
+
+            let allItems = [];
+            let isOpen   = false;
+
+            function esc(s) {
+                return String(s ?? '').replace(/[&<>"']/g, c =>
+                  
+                    c === '&' ? '&amp;' :
+                    c === '<' ? '&lt;' :
+                    c === '>' ? '&gt;' :
+                    c === '"' ? '&quot;' : '&#39;');
+            }
+
+     
+            // Gom dữ liệu: recents (CommuneXRecents) + list bạn bè
+            function buildBaseItems() {
+                const items = [];
+
+                const rec = (window.CommuneXRecents && window.CommuneXRecents.getAll)
+                    ?
+                    window.CommuneXRecents.getAll()
+                    : [];
+                // Recents: channel / voice / server / dm
+                rec.forEach(r => {
+                    items.push({
+                        kind:    r.kind,
+                        id:  
+                        r.id,
+                        name:    r.name,
+                        sub:     r.sub,
+                        url:     r.url,
+          
+                        isRecent: true
+                    });
+                });
+                const recentDmIds = new Set(
+                    rec.filter(x => x.kind === 'dm').map(x => String(x.id))
+                );
+                // Thêm toàn bộ bạn bè như DM candidate (nếu chưa nằm trong recents)
+                document.querySelectorAll('.friend-item[data-user-id]').forEach(li => {
+                    const uid = li.getAttribute('data-user-id');
+                    if (!uid) return;
+                    if (recentDmIds.has(String(uid))) return;
+
+  
+                    const name  = li.querySelector('.friend-name')?.textContent?.trim() || 'Tin nhắn riêng';
+                    const uname = li.querySelector('.friend-sub')?.textContent?.trim() || '';
+
+                    items.push({
+                        kind: 'dm',
+    
+                        id: uid,
+                        name: name,
+                        sub: uname ? ('DM • ' + uname) : 'Tin nhắn riêng',
+                   
+                        url: '/dm/open?userId=' + encodeURIComponent(uid),
+                        isRecent: false
+                    });
+                });
+                return items;
+            }
+
+            function jumpTo(it) {
+                if (!it || !it.url) return;
+                if (window.CommuneXRecents && window.CommuneXRecents.record) {
+                    window.CommuneXRecents.record(it);
+                }
+                window.location.href = it.url;
+            }
+
+            function renderList(term) {
+                listEl.innerHTML = '';
+                term = (term || '').trim().toLowerCase();
+
+                const base = buildBaseItems();
+                allItems = base.filter(it => {
+                    if (!term) return true;
+                    const n = (it.name || '').toLowerCase();
+                    const s = (it.sub  || '').toLowerCase();
+             
+                    return n.includes(term) || s.includes(term);
+                });
+                if (!allItems.length) {
+                    listEl.innerHTML =
+                        '<div style="padding:6px 8px;color:#7A90B8;font-size:13px;">Không tìm thấy kết quả.</div>';
+                    return;
+                }
+
+                let lastSection = null;
+                allItems.forEach((it, idx) => {
+                    const section = term ? null : (it.isRecent ? 'recent' : 'others');
+                    if (section && section !== lastSection) {
+                        const label = document.createElement('div');
+             
+                        label.className = 'qs-section-label';
+                        label.textContent = section === 'recent' ? 'Gần đây' : 'Bạn bè & DM';
+                        listEl.appendChild(label);
+                        lastSection = section;
+ 
+                    }
+
+                    const iconText =
+                        it.kind === 'channel' ? '#'  :
+                        it.kind === 'voice'   
+                        ? '🔊' :
+                        it.kind === 'server'  ? '🛰' :
+                                                '👤';
+
+                    
+                    const row = document.createElement('div');
+                    row.className = 'qs-item' + (idx === 0 ? ' is-active' : '');
+                    row.dataset.index = idx;
+                    row.innerHTML = `
+                      
+                        <div class="qs-item-icon">${iconText}</div>
+                        <div class="qs-item-main">
+                            <div class="qs-item-name">${esc(it.name ||
+                        '')}</div>
+                            <div class="qs-item-sub">${esc(it.sub  || '')}</div>
+                        </div>`;
+                    row.addEventListener('click', () => jumpTo(it));
+                    listEl.appendChild(row);
+                });
+            }
+
+            function openQS(initialTerm) {
+                if (isOpen) return;
+                overlay.style.display = 'flex';
+                isOpen = true;
+
+                renderList('');
+                if (initialTerm) {
+                    input.value = initialTerm;
+                    renderList(initialTerm);
+                } else {
+                    input.value = '';
+                }
+                setTimeout(() => input.focus(), 0);
+            }
+
+            function closeQS() {
+                if (!isOpen) return;
+                overlay.style.display = 'none';
+                isOpen = false;
+            }
+
+            // Bấm nút ở sidebar (có data-open-quick-switcher) để mở
+            document.addEventListener('click', function (ev) {
+                const btn = ev.target.closest('[data-open-quick-switcher]');
+                if (!btn) return;
+                ev.preventDefault();
+      
+                openQS('');
+            });
+            // Đóng khi bấm backdrop hoặc nút X
+            overlay.addEventListener('click', function (ev) {
+                if (ev.target.hasAttribute('data-qs-close')) {
+                    closeQS();
+                }
+            });
+            // Lọc list khi gõ
+            input.addEventListener('input', function () {
+                renderList(input.value);
+            });
+            // ESC để đóng, Enter để nhảy vào item đầu tiên
+            document.addEventListener('keydown', function (ev) {
+                if (!isOpen) return;
+
+                if (ev.key === 'Escape') {
+                    ev.preventDefault();
+                 
+                    closeQS();
+                    return;
+                }
+
+                if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    const 
+                    it = allItems[0];
+                    if (it) jumpTo(it);
+                }
+            });
+        })();
+    </script>
+
+    <script>
+        // Tạm xử lý nút 3 chấm
+        document.addEventListener('click', function (ev) {
+            const more = ev.target.closest('.friend-more-btn');
+       
+            if (!more) return;
+
+            const uid = more.getAttribute('data-menu-user-id');
+            alert('Menu bạn bè cho userId = ' + uid + ' (chưa làm)');
+        });
+    </script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.7/signalr.min.js"></script>
+    <script>
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/friendsHub")
+            .withAutomaticReconnect()
+            .build();
+        connection.start()
+            .then(() => console.log("Connected to FriendsHub"))
+            .catch(err => console.error(err.toString()));
+        connection.on("FriendStatusChanged", ({ userId, isOnline }) => {
+            const row = document.querySelector(`.friend-item[data-user-id="${userId}"]`);
+            if (!row) return;
+            const statusEl = row.querySelector('.friend-status');
+            if (statusEl) statusEl.textContent = isOnline ? "Trực tuyến" : "Ngoại tuyến";
+            row.setAttribute('data-status', isOnline ? 'online' : 'offline');
+        });
+    </script>
+
+    <script src="~/lib/microsoft/signalr/dist/browser/signalr.min.js"></script>
+    <script>
+        // Kết nối FriendsHub
+        const friendsConnection = new signalR.HubConnectionBuilder()
+            .withUrl("/friendsHub")
+            .withAutomaticReconnect()
+            .build();
+        // Hàm set online/offline cho 1 user trên UI
+                function setFriendOnline(userId, isOnline) {
+            if (!userId) return;
+            const selector = '.friend-item[data-user-id="' + userId + '"]';
+            const els = document.querySelectorAll(selector);
+            if (!els.length) return;
+            els.forEach(function (el) {
+                // cập nhật attribute data-status
+                el.dataset.status = isOnline ? "online" : "offline";
+
+                // nếu bạn muốn thêm class tổng thể cho item
+                el.classList.toggle('friend-online', isOnline);
+              
+                el.classList.toggle('friend-offline', !isOnline);
+
+                // cập nhật text và class của dòng trạng thái
+                const statusEl = el.querySelector('.friend-status');
+                if (statusEl) {
+                    statusEl.textContent = isOnline ? "Trực tuyến" : "Ngoại tuyến";
+       
+                    statusEl.classList.toggle('friend-status-online', isOnline);
+                    statusEl.classList.toggle('friend-status-offline', !isOnline);
+                }
+            });
+        }
+
+
+        // Nhận full danh sách user đang online
+                friendsConnection.on("OnlineUsers", function (userIds) {
+            console.log("OnlineUsers from FriendsHub:", userIds);
+
+            // Đầu tiên: cho tất cả friend-item về offline
+            document.querySelectorAll('.friend-item[data-user-id]').forEach(function (el) {
+                const 
+                uid = el.dataset.userId;
+                setFriendOnline(uid, false);
+            });
+
+            if (!Array.isArray(userIds)) return;
+
+            // Set online cho những user trong list
+            userIds.forEach(function (id) {
+                setFriendOnline(id, true);
+     
+            });
+        });
+        // Khi một user vừa online
+        friendsConnection.on("UserIsOnline", function (userId) {
+            console.log("UserIsOnline (FriendsHub):", userId);
+            setFriendOnline(userId, true);
+        });
+        // Khi một user vừa offline
+        friendsConnection.on("UserIsOffline", function (userId) {
+            console.log("UserIsOffline (FriendsHub):", userId);
+            setFriendOnline(userId, false);
+        });
+        friendsConnection.start().then(function () {
+            console.log("Connected to FriendsHub");
+
+            // Sau khi connect, yêu cầu server gửi list user đang online
+            friendsConnection.invoke("GetOnlineUsers").catch(function (err) {
+                console.error(err.toString());
+            });
+        }).catch(function (err) {
+         
+            console.error(err.toString());
+        });
+    </script>
+    <script>
+        (function bindFriendDmButtons() {
+          document.addEventListener('click', function (ev) {
+            const btn = ev.target.closest('.friend-dm-btn[data-dm-user-id]');
+            if (!btn) return;
+
+            ev.preventDefault();
+            ev.stopPropagation();
+
+            const targetId = (btn.getAttribute('data-dm-user-id') || '').trim();
+            if (!targetId) return;
+
+            const row = btn.closest('.friend-item');
+            const displayName =
+              (row?.querySelector('.friend-name')?.textContent || 'Tin nhắn riêng').trim();
+            const userName =
+              (row?.querySelector('.friend-sub')?.textContent || '').trim();
+
+            const url = '/dm/open?userId=' + encodeURIComponent(targetId);
+
+            // Ghi recents (nếu có)
+            try {
+              if (window.CommuneXRecents && window.CommuneXRecents.record) {
+                window.CommuneXRecents.record({
+                  kind: 'dm',
+                  id: targetId,
+                  name: displayName,
+                  sub: userName ? ('DM • ' + userName) : 'Tin nhắn riêng',
+                  url: url
+                });
+              }
+            } catch {}
+
+            window.location.href = url;
+          }, true);
+        })();
+    </script>
+
+}

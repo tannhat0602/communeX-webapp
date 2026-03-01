@@ -1,0 +1,346 @@
+﻿@model CommuneX.Models.Servers.ServerPaymentViewModel
+
+@{
+    ViewData["Title"] = "Xác nhận thanh toán nâng cấp server";
+}
+
+<style>
+    .billing-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+    }
+
+    .billing-modal {
+        width: 640px;
+        max-width: 96vw;
+        max-height: 80vh;
+        background-color: #313338;
+        border-radius: 8px;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .billing-modal-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid #202225;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+    }
+
+    .billing-header-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .billing-header-title {
+        font-size: 18px;
+        font-weight: 600;
+        color: #ffffff;
+    }
+
+    .billing-header-sub {
+        font-size: 13px;
+        color: #b5bac1;
+    }
+
+    .billing-close-btn {
+        border: none;
+        background: transparent;
+        color: #b5bac1;
+        font-size: 18px;
+        cursor: pointer;
+        padding: 4px;
+        border-radius: 4px;
+    }
+
+        .billing-close-btn:hover {
+            background-color: #404249;
+            color: #ffffff;
+        }
+
+    .billing-modal-body {
+        padding: 16px 20px 20px 20px;
+        overflow-y: auto;
+    }
+
+    .billing-alert {
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-size: 13px;
+        margin-bottom: 12px;
+    }
+
+    .billing-alert-success {
+        background-color: #2d7d46;
+        color: #ffffff;
+    }
+
+    .billing-alert-error {
+        background-color: #f23f43;
+        color: #ffffff;
+    }
+
+    .payment-summary {
+        background-color: #2b2d31;
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+    }
+
+    .payment-row {
+        font-size: 13px;
+        color: #b5bac1;
+        margin-bottom: 4px;
+    }
+
+        .payment-row span {
+            color: #ffffff;
+            font-weight: 500;
+        }
+
+    .payment-status {
+        font-weight: 600;
+    }
+
+    .payment-status-paid {
+        color: #3ba55d;
+    }
+
+    .payment-status-pending {
+        color: #faa61a;
+    }
+
+    .payment-status-failed {
+        color: #f23f43;
+    }
+
+    .payment-status-cancelled {
+        color: #b5bac1;
+    }
+
+    .payment-actions {
+        margin-top: 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .btn-primary {
+        border: none;
+        border-radius: 4px;
+        padding: 6px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        background-color: #5865f2;
+        color: #ffffff;
+    }
+
+        .btn-primary:hover {
+            background-color: #4752c4;
+        }
+
+    .btn-secondary {
+        border: none;
+        border-radius: 4px;
+        padding: 6px 12px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        background-color: #4f545c;
+        color: #ffffff;
+    }
+
+        .btn-secondary:hover {
+            background-color: #5c6168;
+        }
+
+    .note-text {
+        font-size: 12px;
+        color: #b5bac1;
+        margin-top: 8px;
+    }
+</style>
+
+<div class="billing-modal-backdrop">
+    <div class="billing-modal">
+        <div class="billing-modal-header">
+            <div class="billing-header-text">
+                <div class="billing-header-title">
+                    Xác nhận thanh toán cho: @Model.ServerName
+                </div>
+                <div class="billing-header-sub">
+                    Gói: @Model.PlanName
+                </div>
+            </div>
+            <button type="button" class="billing-close-btn" onclick="closePaymentModal(@Model.ServerId)">
+                ×
+            </button>
+        </div>
+
+        <div class="billing-modal-body">
+            @if (TempData["Success"] != null)
+            {
+                <div class="billing-alert billing-alert-success">
+                    @TempData["Success"]
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="billing-alert billing-alert-error">
+                    @TempData["Error"]
+                </div>
+            }
+
+            @{
+                var statusClass = "payment-status-pending";
+                var statusText = "Pending";
+
+                if (Model.Status == CommuneX.Models.Chat.PaymentStatus.Paid)
+                {
+                    statusClass = "payment-status-paid";
+                    statusText = "Paid";
+                }
+                else if (Model.Status == CommuneX.Models.Chat.PaymentStatus.Failed)
+                {
+                    statusClass = "payment-status-failed";
+                    statusText = "Failed";
+                }
+                else if (Model.Status == CommuneX.Models.Chat.PaymentStatus.Cancelled)
+                {
+                    statusClass = "payment-status-cancelled";
+                    statusText = "Cancelled";
+                }
+            }
+
+            <div class="payment-summary">
+                <div class="payment-row">
+                    Số tiền:
+                    <span>@Model.Amount.ToString("N0") @Model.Currency</span>
+                </div>
+                <div class="payment-row">
+                    Trạng thái:
+                    <span class="payment-status @statusClass">@statusText</span>
+                </div>
+                <div class="payment-row">
+                    Ngày tạo:
+                    <span>@Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                </div>
+                <div class="payment-row">
+                    Bắt đầu áp dụng gói:
+                    <span>@Model.SubscriptionStartedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                </div>
+                <div class="payment-row">
+                    Hết hạn:
+                    <span>
+                        @(Model.SubscriptionExpiresAt.HasValue
+                                                ? Model.SubscriptionExpiresAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                                : "Không giới hạn")
+                    </span>
+                </div>
+
+                @if (Model.PaidAt.HasValue)
+                {
+                    <div class="payment-row">
+                        Đã thanh toán lúc:
+                        <span>@Model.PaidAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(Model.Provider))
+                {
+                    <div class="payment-row">
+                        Cổng thanh toán:
+                        <span>@Model.Provider</span>
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(Model.ProviderTransactionCode))
+                {
+                    <div class="payment-row">
+                        Mã giao dịch:
+                        <span>@Model.ProviderTransactionCode</span>
+                    </div>
+                }
+            </div>
+
+            <div class="payment-actions">
+                @if (Model.Status == CommuneX.Models.Chat.PaymentStatus.Pending && Model.IsOwner)
+                {
+                    @* Nếu là PayOS và có checkoutUrl, hiện nút đi tới PayOS *@
+                    @if (Model.IsPayOs && !string.IsNullOrEmpty(Model.CheckoutUrl))
+                    {
+                        <a class="btn-primary"
+                           href="@Model.CheckoutUrl"
+                           target="_blank"
+                           rel="noopener">
+                            Thanh toán qua PayOS
+                        </a>
+                    }
+
+                    <form asp-action="ConfirmPayment"
+                          asp-route-serverId="@Model.ServerId"
+                          asp-route-paymentId="@Model.PaymentId"
+                          method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn-secondary">
+                            Xác nhận thanh toán (mô phỏng)
+                        </button>
+                    </form>
+
+                    <button type="button"
+                            class="btn-secondary"
+                            onclick="goBackToBilling(@Model.ServerId)">
+                        Trở lại trang nâng cấp
+                    </button>
+
+                    <div class="note-text">
+                        - Nút "Thanh toán qua PayOS" sẽ mở trang PayOS cho bạn thanh toán.<br />
+                        - Sau khi thanh toán xong, bạn có thể quay lại đây và bấm "Xác nhận thanh toán (mô phỏng)" để kích hoạt gói (nếu chưa tích hợp webhook PayOS).
+                    </div>
+                }
+                else
+                {
+                    <button type="button"
+                            class="btn-primary"
+                            onclick="goBackToBilling(@Model.ServerId)">
+                        Quay lại trang nâng cấp
+                    </button>
+
+                    <div class="note-text">
+                        Bạn có thể xem chi tiết gói và lịch sử thanh toán trong trang nâng cấp server.
+                    </div>
+                }
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+    function closePaymentModal(serverId) {
+        if (window.history.length > 1) {
+            window.history.back();
+        } else if (serverId) {
+            window.location.href = '/servers/' + encodeURIComponent(String(serverId)) + '/billing';
+        } else {
+            window.location.href = '/';
+        }
+    }
+
+    function goBackToBilling(serverId) {
+        if (serverId) {
+            window.location.href = '/servers/' + encodeURIComponent(String(serverId)) + '/billing';
+        } else {
+            window.history.back();
+        }
+    }
+</script>
